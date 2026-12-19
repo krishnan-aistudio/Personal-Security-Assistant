@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CyberShield</string>
+    <string name="tagline">Your Personal Security Assistant</string>
+    <string name="share_target_label">Check with CyberShield</string>
+    <string name="process_text_label">Check with CyberShield</string>
+</resources>

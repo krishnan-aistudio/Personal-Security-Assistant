@@ -1,0 +1,71 @@
+package com.cybershield.app.ui.scan
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.runtime.Composable
+import com.cybershield.app.ui.components.CsListItem
+import com.cybershield.app.ui.components.CsScreen
+import com.cybershield.app.ui.components.InfoBanner
+import com.cybershield.app.ui.components.SectionHeader
+
+@Composable
+fun ScanHubScreen(
+    onScanLink: () -> Unit,
+    onCheckSms: () -> Unit,
+    onScanQr: () -> Unit,
+    onOpenHistory: () -> Unit,
+) {
+    CsScreen(title = "Scan") {
+        item {
+            InfoBanner(
+                "All checks run on your phone. Nothing you scan is uploaded.",
+                icon = Icons.Rounded.CloudOff,
+            )
+        }
+        item { SectionHeader("What would you like to check?") }
+        item {
+            CsListItem(
+                "Scan a link",
+                subtitle = "Paste a web address to look for phishing signs before you open it.",
+                icon = Icons.Rounded.Link,
+                onClick = onScanLink,
+            )
+        }
+        item {
+            CsListItem(
+                "Check an SMS",
+                subtitle = "Paste a suspicious message to detect KYC, OTP, prize and payment scams.",
+                icon = Icons.Rounded.Sms,
+                onClick = onCheckSms,
+            )
+        }
+        item {
+            CsListItem(
+                "Scan a QR code",
+                subtitle = "Use your camera or a screenshot to see the destination first.",
+                icon = Icons.Rounded.QrCodeScanner,
+                onClick = onScanQr,
+            )
+        }
+        item { SectionHeader("More") }
+        item {
+            CsListItem(
+                "Scan history",
+                subtitle = "Review past results. Only redacted summaries are stored.",
+                icon = Icons.Rounded.History,
+                onClick = onOpenHistory,
+            )
+        }
+        item {
+            InfoBanner(
+                "Tip: in any app, use Share or select text and choose \"Check with CyberShield\".",
+                icon = Icons.Rounded.Share,
+            )
+        }
+    }
+}

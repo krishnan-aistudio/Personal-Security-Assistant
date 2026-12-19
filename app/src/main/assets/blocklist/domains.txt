@@ -1,0 +1,12 @@
+# CyberShield offline domain blocklist
+# One registrable domain or hostname per line. Subdomains of listed entries also match.
+#
+# This file ships with test entries only. Before a production release, populate it at build time
+# from a threat-intelligence feed you are licensed to redistribute (for example a curated export of
+# PhishTank, OpenPhish or your CERT's feed), and keep it updated with each app release.
+# The app reads it fully offline; no lookups are ever made over the network.
+#
+# Test entries (reserved names that can never be real websites):
+phishing-test.cybershield.invalid
+malware-test.cybershield.invalid
+evil-phish.example

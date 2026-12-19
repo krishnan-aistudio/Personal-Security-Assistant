@@ -1,0 +1,87 @@
+# CyberShield – Personal Security Assistant
+
+CyberShield helps everyday smartphone users spot phishing links, scam SMS, malicious QR codes and over-reaching app permissions. Everything runs **on the device**: no account, no login, no backend and no internet permission.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Home** | Security checkup (screen lock, patch age, Android version, developer options, permission review, scam awareness), quick scans, recent activity, tip of the day, Premium entry. The score is clearly labelled as covering only the listed checks, never as "malware-free". |
+| **URL scanner** | Local, deterministic analysis: safe manual parsing, IDN/punycode, IP hosts (incl. decimal/hex), `@` user-info tricks, excessive subdomains, homoglyph / mixed-script detection, brand impersonation (incl. `paypa1`-style substitutions), shorteners, abused TLDs, free-hosting platforms, redirect & sensitive query parameters, APK downloads, missing HTTPS, dangerous schemes (`javascript:`, `data:`, `intent:`), bundled blocklist. Accepts paste, the Share sheet and the text-selection menu. Links are never opened automatically; high-risk links require an explicit "I understand the risk" confirmation. |
+| **SMS scam detector** | Paste-only (no SMS permission). 36 configurable regex rules in 12 scam families (fake bank, KYC, fake payment/refund, OTP/PIN requests, lottery, urgency, impersonation, jobs, remote-access apps, investment, call-to-action, personal data), safety-advice neutralisation to avoid false positives on genuine bank alerts, embedded-link analysis and combination rules. The message text is never saved. |
+| **QR scanner** | CameraX + ML Kit **bundled** model (offline). Live scanning or from an image (photo picker, no storage permission). Classifies web links, UPI payment requests, Wi-Fi, phone, SMS, email, app links and text, shows the destination first, and never opens it automatically. Graceful handling of denied / permanently denied camera permission. |
+| **Privacy (permission checker)** | Lists launcher apps (respecting Android 11+ package visibility via `<queries>`, no `QUERY_ALL_PACKAGES`), with icon, package name and granted camera, microphone, location, contacts, SMS and other sensitive groups, plus why each matters. Deep-links to Android's App info to manage permissions. Never labels an app malicious. |
+| **Learn** | 10 offline guides (phishing, UPI, QR scams, OTP fraud, fake bank SMS, passwords, public Wi-Fi, social engineering, fake jobs, shopping scams) with categories, search, article detail, progress and 12 quick tips. |
+| **History** | Room database storing only redacted summaries (query values and token-like path segments masked) and an HMAC fingerprint keyed in the **Android Keystore**. Filtering, delete, clear all, retention (30 days free / 365 Premium), CSV export (Premium). |
+| **Premium** | `SubscriptionRepository`, `EntitlementManager`, `PremiumFeatureGate`, `SubscriptionStatus`. A mock repository simulates purchases for development; Play Billing is isolated behind the interface and selected only in `di/BillingModule.kt`. Core protection is never paywalled. |
+| **Settings / About** | Theme (system/light/dark), history toggle, delete all data, detection rule list, privacy policy, about & limitations. |
+
+## Risk scoring
+
+Each finding adds the points of its severity (Low 10, Medium 20, High 35, Critical 60, with a few documented overrides), duplicate rules count once, and the total is capped at 100.
+
+| Score | Category |
+|---|---|
+| 0–24 | Low risk (shown as "no warning signs found", never "safe") |
+| 25–49 | Medium risk |
+| 50–74 | High risk |
+| 75–100 | Very high risk |
+
+Every result shows the score, category, each reason with its points, a recommended action, and a reminder that offline checks cannot detect newly reported threats.
+
+## Architecture
+
+```
+:domain  (pure Kotlin/JVM, no Android, no network)
+  model/        RiskLevel, Severity, Finding, scan results
+  engine/url    UrlParser, DomainUtils, DefaultUrlAnalyzer, DomainBlocklist
+  engine/sms    SmsDetectionRule, DefaultSmsRules, RuleBasedSmsAnalyzer
+  engine/qr     DefaultQrAnalyzer
+  engine/permission  DefaultPermissionAnalyzer
+  engine/scoring     DefaultRiskScoringEngine
+  engine/checkup     SecurityCheckupCalculator
+  premium/      SubscriptionRepository, EntitlementManager, PremiumFeatureGate
+  repository/   repository interfaces, InputHasher
+  usecase/      ScanUrl/ScanSms/ScanQr use cases
+:app     (Android: Compose UI, MVVM, Hilt, Room, DataStore, CameraX, ML Kit)
+  data/         Room entities & DAOs, repositories, DataStore prefs, Keystore hasher, platform sources, learn content
+  billing/      MockSubscriptionRepository
+  di/           Hilt modules (engines, data, billing)
+  ui/           theme + design system components, navigation, feature screens and ViewModels
+```
+
+Every analyzer is an interface with a default implementation, injected with Hilt and independently unit-tested on the JVM.
+
+## Tech stack
+
+Kotlin 2.4 · Jetpack Compose (BOM 2026.12.00) · Material 3 with adaptive navigation (bottom bar on phones, rail on tablets) · MVVM + Clean Architecture · Hilt 2.61 · Room 2.8 · DataStore 1.3 · Coroutines & Flow · type-safe Navigation Compose 2.10 · CameraX 1.7 · ML Kit Barcode Scanning 17.3 (bundled) · Play Billing 9.2 (dependency, isolated) · AGP 9.5 · Gradle 9.9.
+
+- `minSdk` 26, `targetSdk` 37, `compileSdk` 37.2 (minor API level 2, required by Compose 1.13).
+
+## Setup
+
+1. Install **Android Studio** (latest stable) with Android SDK Platform 37.2 and JDK 17+ (the bundled JBR works).
+2. Open the project folder. Android Studio downloads Gradle 9.9.4 via the wrapper.
+3. Run the `app` configuration on a device or emulator (Android 8.0+).
+
+Command line:
+
+```bash
+./gradlew :app:assembleDebug          # debug APK in app/build/outputs/apk/debug
+./gradlew :domain:test                # security engine tests (pure JVM)
+./gradlew :app:testDebugUnitTest      # Room, privacy and platform tests (Robolectric)
+./gradlew :app:connectedDebugAndroidTest  # Compose UI tests on a device/emulator
+./gradlew :app:assembleRelease        # minified release (sign with your own keystore)
+```
+
+## Tests
+
+- **Engines (76 tests):** URL parsing, registrable domains, IP detection, URL risk scoring, brand impersonation, homoglyphs, shorteners, parameters, blocklist, classification bands, SMS scams (KYC, OTP, lottery, payment, electricity, courier, job, remote access), false positives on genuine OTP/debit alerts and personal messages, rule enable/disable, invalid rule patterns, QR content types, permission analysis, checkup scoring, redaction, and an **offline guarantee** test that fails if networking code appears in the engines.
+- **App (25 tests):** Room DAO operations, cascade deletes, retention, rule seeding; repository privacy tests proving query values, OTPs and SMS text never reach the database and nothing is stored when history is off; camera permission denial states; manifest privacy checks; platform code on **Android 8.0, 10, 12, 13 and 16** via Robolectric.
+
+## Going to production
+
+- **Blocklist:** `app/src/main/assets/blocklist/domains.txt` ships with test entries only. Populate it at build time from a threat feed you are licensed to redistribute.
+- **Billing:** create subscription products in Play Console, add a `PlayBillingSubscriptionRepository` implementing `SubscriptionRepository` (Play Billing is already a dependency), and switch the binding in `di/BillingModule.kt` (or use the `USE_PLAY_BILLING` build flag). No engine or screen changes are needed.
+- **Signing:** configure a release signing config; keystores are git-ignored.
+- **Privacy policy:** the in-app policy reflects the current behaviour; publish the same text on your Play listing and add a contact address.

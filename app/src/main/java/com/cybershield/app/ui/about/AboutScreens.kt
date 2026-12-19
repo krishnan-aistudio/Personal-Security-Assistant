@@ -1,0 +1,134 @@
+package com.cybershield.app.ui.about
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.cybershield.app.BuildConfig
+import com.cybershield.app.ui.components.CsCard
+import com.cybershield.app.ui.components.CsListItem
+import com.cybershield.app.ui.components.CsScreen
+import com.cybershield.app.ui.components.ShieldLogo
+import com.cybershield.app.ui.theme.Spacing
+
+@Composable
+fun AboutScreen(onBack: () -> Unit, onOpenPrivacyPolicy: () -> Unit) {
+    CsScreen(title = "About", onBack = onBack) {
+        item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Spacer(Modifier.size(Spacing.lg))
+                ShieldLogo(size = 88.dp)
+                Text("CyberShield", style = MaterialTheme.typography.headlineMedium)
+                Text("Your Personal Security Assistant", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(Spacing.md))
+            }
+        }
+        item {
+            CsCard {
+                Text("How CyberShield works", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(Spacing.sm))
+                Text(
+                    "CyberShield checks links, messages and QR codes with transparent, rule-based engines that run entirely on your phone. Each warning sign adds points to a 0–100 risk score: 0–24 low, 25–49 medium, 50–74 high and 75–100 very high.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        item {
+            CsCard {
+                Text("Limitations", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(Spacing.sm))
+                listOf(
+                    "Offline rules cannot detect newly reported threats or brand-new scam wording.",
+                    "A low score means no warning signs matched. It is not a guarantee of safety.",
+                    "The permission checker shows access, not intent. It cannot detect malware.",
+                    "The security checkup only reflects the checks it lists.",
+                ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        item {
+            CsCard {
+                Text("Get help with fraud (India)", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(Spacing.sm))
+                Text(
+                    "If you lost money or shared banking details, call the National Cyber Crime Helpline 1930 or report at cybercrime.gov.in, and contact your bank immediately.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        item { CsListItem("Privacy policy", icon = Icons.Rounded.Policy, onClick = onOpenPrivacyPolicy) }
+        item {
+            Text(
+                "Open-source components: AndroidX, Jetpack Compose, Material 3, Hilt, Room, CameraX, Kotlin Coroutines and ML Kit Barcode Scanning.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private data class PolicySection(val title: String, val body: String)
+
+private val policy = listOf(
+    PolicySection(
+        "Summary",
+        "CyberShield is designed to work without collecting personal data. There is no account, no login and no backend server. The app does not request internet access, so it cannot send your data anywhere.",
+    ),
+    PolicySection(
+        "What stays on your phone",
+        "Links, messages and QR codes you check are analysed locally on your device. SMS text you paste is never saved. If scan history is on, CyberShield saves only: the scan type, the risk score and level, the reasons found, the time, a redacted summary (for links: the website and path with query values masked), and a keyed fingerprint of the input created with a secret key held in the Android Keystore. The fingerprint cannot be turned back into the original content.",
+    ),
+    PolicySection(
+        "Permissions",
+        "Camera: used only while the QR scanner is open, to read QR codes. Frames are processed in memory by an on-device model and never stored. CyberShield does not request SMS, contacts, location, storage or phone permissions. To show app permissions, it reads the list of apps with a launcher icon using standard Android APIs, without the special \"all packages\" permission.",
+    ),
+    PolicySection(
+        "Sharing and backups",
+        "CyberShield does not share data with anyone and contains no advertising or analytics SDKs. App data is excluded from cloud backups and device-to-device transfers.",
+    ),
+    PolicySection(
+        "Purchases",
+        "If you buy Premium, the purchase is handled by Google Play under Google's privacy policy. CyberShield only receives whether your subscription is active.",
+    ),
+    PolicySection(
+        "Your control",
+        "You can turn off scan history, delete individual results, or delete all scan data in Settings. Uninstalling the app removes all of its data.",
+    ),
+    PolicySection(
+        "Contact",
+        "Questions about privacy can be sent to the developer through the contact details on the app's Google Play listing.",
+    ),
+)
+
+@Composable
+fun PrivacyPolicyScreen(onBack: () -> Unit) {
+    CsScreen(title = "Privacy policy", onBack = onBack) {
+        items(policy) { section ->
+            CsCard {
+                Text(section.title, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(Spacing.sm))
+                Text(section.body, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        item {
+            Text(
+                "Last updated: December 2026",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
