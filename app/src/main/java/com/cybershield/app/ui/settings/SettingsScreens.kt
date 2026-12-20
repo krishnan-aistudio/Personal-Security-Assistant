@@ -118,7 +118,7 @@ fun SettingsScreen(
         item { SectionHeader("About") }
         item { CsListItem("Privacy policy", icon = Icons.Rounded.Policy, onClick = onOpenPrivacyPolicy) }
         item { CsListItem("About CyberShield", icon = Icons.Rounded.Info, onClick = onOpenAbout) }
-        item { InfoBanner("CyberShield has no account, no login and no internet permission.", icon = Icons.Rounded.Lock) }
+        item { InfoBanner("CyberShield has no account, no login and no server. Only the optional web shield uses the network, to look up website names.", icon = Icons.Rounded.Lock) }
     }
 
     if (confirmDelete) {

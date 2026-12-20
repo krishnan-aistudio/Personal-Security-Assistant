@@ -1,6 +1,9 @@
 package com.cybershield.app.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
+import com.cybershield.app.apkshield.PendingApkHolder
+import com.cybershield.app.ui.navigation.ApkShieldRoute
 import androidx.lifecycle.viewModelScope
 import com.cybershield.app.data.platform.SharedInputHolder
 import com.cybershield.app.data.prefs.UserPreferencesRepository
@@ -28,6 +31,7 @@ data class MainUiState(
 class MainViewModel @Inject constructor(
     private val preferences: UserPreferencesRepository,
     private val sharedInput: SharedInputHolder,
+    private val pendingApk: PendingApkHolder,
 ) : ViewModel() {
 
     val uiState: StateFlow<MainUiState> = preferences.preferences
@@ -44,6 +48,12 @@ class MainViewModel @Inject constructor(
         val looksLikeSingleLink = trimmed.none { it.isWhitespace() } &&
             UrlParser.parse(trimmed) !is UrlParser.ParseResult.Invalid
         viewModelScope.launch { _navigation.send(if (looksLikeSingleLink) UrlScanRoute else SmsScanRoute) }
+    }
+
+    /** An APK file opened or shared from another app goes straight to the scam app shield. */
+    fun onSharedApk(uri: Uri) {
+        pendingApk.put(uri)
+        viewModelScope.launch { _navigation.send(ApkShieldRoute) }
     }
 
     fun completeOnboarding() {

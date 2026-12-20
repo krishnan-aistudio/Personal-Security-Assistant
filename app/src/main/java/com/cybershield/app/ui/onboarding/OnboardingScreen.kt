@@ -70,7 +70,7 @@ private val pages = listOf(
         "Private by design",
         "Everything happens on your phone. No account, no login and no uploads.",
         listOf(
-            Icons.Rounded.CloudOff to "CyberShield has no internet access at all",
+            Icons.Rounded.CloudOff to "CyberShield never uploads anything you check",
             Icons.Rounded.VisibilityOff to "Messages you check are never saved",
             Icons.Rounded.Lock to "History stores only redacted summaries",
         ),

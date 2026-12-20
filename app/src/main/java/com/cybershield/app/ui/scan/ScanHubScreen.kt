@@ -1,7 +1,9 @@
 package com.cybershield.app.ui.scan
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -19,6 +21,8 @@ fun ScanHubScreen(
     onCheckSms: () -> Unit,
     onScanQr: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenApkShield: () -> Unit,
+    onOpenWebShield: () -> Unit,
 ) {
     CsScreen(title = "Scan") {
         item {
@@ -50,6 +54,23 @@ fun ScanHubScreen(
                 subtitle = "Use your camera or a screenshot to see the destination first.",
                 icon = Icons.Rounded.QrCodeScanner,
                 onClick = onScanQr,
+            )
+        }
+        item { SectionHeader("Protection") }
+        item {
+            CsListItem(
+                "Scam app shield",
+                subtitle = "Check an .apk file before installing it, and find fake or predatory-loan apps already installed.",
+                icon = Icons.Rounded.Android,
+                onClick = onOpenApkShield,
+            )
+        }
+        item {
+            CsListItem(
+                "Web shield",
+                subtitle = "Block scam and tracker websites in every app with a local VPN that stays on your phone.",
+                icon = Icons.Rounded.Shield,
+                onClick = onOpenWebShield,
             )
         }
         item { SectionHeader("More") }

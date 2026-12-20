@@ -85,7 +85,7 @@ private data class PolicySection(val title: String, val body: String)
 private val policy = listOf(
     PolicySection(
         "Summary",
-        "CyberShield is designed to work without collecting personal data. There is no account, no login and no backend server. The app does not request internet access, so it cannot send your data anywhere.",
+        "CyberShield is designed to work without collecting personal data. There is no account, no login and no backend server, and CyberShield never uploads your data. Its only network use is the optional web shield, which passes your phone's DNS lookups (website names) on to your network's usual DNS server, exactly where they would go without CyberShield.",
     ),
     PolicySection(
         "What stays on your phone",
@@ -93,7 +93,11 @@ private val policy = listOf(
     ),
     PolicySection(
         "Permissions",
-        "Camera: used only while the QR scanner is open, to read QR codes. Frames are processed in memory by an on-device model and never stored. CyberShield does not request SMS, contacts, location, storage or phone permissions. To show app permissions, it reads the list of apps with a launcher icon using standard Android APIs, without the special \"all packages\" permission.",
+        "Camera: used only while the QR scanner is open, to read QR codes. Frames are processed in memory by an on-device model and never stored. CyberShield does not request SMS, contacts, location, storage or phone permissions. To show app permissions, it reads the list of apps with a launcher icon using standard Android APIs, without the special \"all packages\" permission. The scam app shield can also see apps that declare SMS, notification, accessibility or device admin access, and APK files you choose to check are read on the phone and deleted from CyberShield's cache straight after.",
+    ),
+    PolicySection(
+        "Web shield",
+        "When you turn it on, the web shield uses Android's VPN feature locally: only DNS lookups pass through CyberShield, which blocks scam, tracker and user-blocked names and forwards the rest to your network's DNS server (or Quad9 if your network reports none). No other traffic goes through it, nothing is sent to a CyberShield server, and the list of recently blocked names is kept in memory only and erased when the shield stops.",
     ),
     PolicySection(
         "Sharing and backups",

@@ -27,6 +27,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.cybershield.app.ui.about.AboutScreen
 import com.cybershield.app.ui.about.PrivacyPolicyScreen
+import com.cybershield.app.ui.apkshield.ApkShieldScreen
+import com.cybershield.app.ui.navigation.ApkShieldRoute
+import com.cybershield.app.ui.navigation.WebShieldRoute
+import com.cybershield.app.ui.webshield.WebShieldScreen
 import com.cybershield.app.ui.history.HistoryScreen
 import com.cybershield.app.ui.home.HomeScreen
 import com.cybershield.app.ui.learn.ArticleScreen
@@ -152,6 +156,8 @@ private fun CyberShieldNavHost(
                 onCheckSms = { navController.navigate(SmsScanRoute) },
                 onScanQr = { navController.navigate(QrScanRoute) },
                 onOpenHistory = { navController.navigate(HistoryRoute) },
+                onOpenApkShield = { navController.navigate(ApkShieldRoute) },
+                onOpenWebShield = { navController.navigate(WebShieldRoute) },
             )
         }
         composable<PrivacyRoute> {
@@ -226,5 +232,7 @@ private fun CyberShieldNavHost(
         composable<DetectionRulesRoute> { DetectionRulesScreen(onBack = back, onOpenPremium = { navController.navigate(PremiumRoute) }) }
         composable<AboutRoute> { AboutScreen(onBack = back, onOpenPrivacyPolicy = { navController.navigate(PrivacyPolicyRoute) }) }
         composable<PrivacyPolicyRoute> { PrivacyPolicyScreen(onBack = back) }
+        composable<ApkShieldRoute> { ApkShieldScreen(onBack = back) }
+        composable<WebShieldRoute> { WebShieldScreen(onBack = back) }
     }
 }

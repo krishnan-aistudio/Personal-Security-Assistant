@@ -1,6 +1,10 @@
 package com.cybershield.app.di
 
 import com.cybershield.app.data.platform.AssetDomainBlocklist
+import com.cybershield.app.shield.AssetTrackerBlocklist
+import com.cybershield.domain.engine.apk.ApkScamAnalyzer
+import com.cybershield.domain.engine.apk.RuleBasedApkScamAnalyzer
+import com.cybershield.domain.engine.dns.DnsFilter
 import com.cybershield.domain.engine.checkup.SecurityCheckupCalculator
 import com.cybershield.domain.engine.permission.DefaultPermissionAnalyzer
 import com.cybershield.domain.engine.permission.PermissionAnalyzer
@@ -49,6 +53,12 @@ object EngineModule {
 
     @Provides @Singleton
     fun permissionAnalyzer(): PermissionAnalyzer = DefaultPermissionAnalyzer()
+
+    @Provides @Singleton
+    fun apkScamAnalyzer(): ApkScamAnalyzer = RuleBasedApkScamAnalyzer()
+
+    @Provides @Singleton
+    fun dnsFilter(scams: DomainBlocklist, trackers: AssetTrackerBlocklist): DnsFilter = DnsFilter(scams, trackers)
 
     @Provides @Singleton
     fun securityCheckupCalculator(): SecurityCheckupCalculator = SecurityCheckupCalculator()
