@@ -56,6 +56,19 @@ npm run deploy                              # prints https://cybershield-api.<yo
 
 For local development: `npm run db:init:local && npm run dev` (put secrets in a `.dev.vars` file, which git ignores).
 
+## Option A2: deploy from GitHub (no computer needed)
+
+1. Cloudflare dashboard: open **Workers & Pages** once so your `workers.dev` subdomain exists.
+2. Create an API token (My Profile > API Tokens > Create Token > template **Edit Cloudflare Workers**,
+   then add the permission **Account > D1 > Edit**). Copy your **Account ID** from the dashboard home.
+3. GitHub repo > Settings > Secrets and variables > Actions > **New repository secret** for
+   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_TOKEN` and any of the API keys above.
+4. Actions tab > **Deploy server to Cloudflare** > Run workflow. The run summary shows the server URL.
+5. To build that URL into the CI APK, add a repository **variable** `CYBERSHIELD_BACKEND_URL`.
+
+The workflow creates the D1 database if needed, keeps existing data, and can be re-run after
+adding or changing keys.
+
 ## Option B: your own server (Node.js 22.5+)
 
 ```bash

@@ -1,0 +1,125 @@
+name: Deploy server to Cloudflare
+
+# Run by hand from the Actions tab: "Deploy server to Cloudflare" > Run workflow.
+# It creates the D1 database if it does not exist, sets up the tables,
+# deploys the Worker and uploads every API key that is set as a repository secret.
+# Safe to run again: existing data is kept and keys are updated.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      # Plain-git checkout, as in android.yml (SHA-256 repository).
+      - name: Check out code
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Check required secrets
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -n "${{ secrets.ADMIN_TOKEN }}" ] || missing="$missing ADMIN_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first:$missing"
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run API tests
+        run: npm test
+
+      - name: Find or create the D1 database
+        run: |
+          id=$(npx wrangler d1 list --json | node -e '
+            let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+              const db = JSON.parse(s).find(d => d.name === "cybershield");
+              process.stdout.write(db ? db.uuid : "");
+            });')
+          if [ -z "$id" ]; then
+            echo "Creating D1 database cybershield"
+            npx wrangler d1 create cybershield
+            id=$(npx wrangler d1 list --json | node -e '
+              let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+                process.stdout.write(JSON.parse(s).find(d => d.name === "cybershield").uuid);
+              });')
+          fi
+          echo "Using database $id"
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+
+      - name: Create tables (keeps existing data)
+        run: npm run db:init:remote
+
+      - name: Deploy the Worker
+        run: npx wrangler deploy | tee deploy.log
+
+      - name: Upload API keys
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          SAFE_BROWSING_API_KEY: ${{ secrets.SAFE_BROWSING_API_KEY }}
+          URLHAUS_AUTH_KEY: ${{ secrets.URLHAUS_AUTH_KEY }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          HIBP_API_KEY: ${{ secrets.HIBP_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          node -e '
+            const names = ["ADMIN_TOKEN", "SAFE_BROWSING_API_KEY", "URLHAUS_AUTH_KEY",
+              "VIRUSTOTAL_API_KEY", "HIBP_API_KEY", "ANTHROPIC_API_KEY", "FCM_SERVICE_ACCOUNT_JSON"];
+            const out = {};
+            for (const n of names) if (process.env[n]) out[n] = process.env[n];
+            console.error("Uploading: " + Object.keys(out).join(", "));
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
+          '
+          npx wrangler secret bulk "$RUNNER_TEMP/secrets.json"
+          rm -f "$RUNNER_TEMP/secrets.json"
+
+      - name: Check the server is up
+        run: |
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$url" ]; then
+            echo "::warning::Deployed, but could not find the workers.dev URL in the output."
+            exit 0
+          fi
+          sleep 5
+          echo "Health check:"
+          curl -fsS --retry 5 --retry-delay 3 "$url/v1/health"
+          echo
+          {
+            echo "### Server deployed"
+            echo ""
+            echo "URL: $url"
+            echo ""
+            echo "Put this in local.properties: \`cybershield.backendUrl=$url\`"
+          } >> "$GITHUB_STEP_SUMMARY"
