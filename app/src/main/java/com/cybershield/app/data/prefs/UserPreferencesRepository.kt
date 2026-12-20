@@ -27,6 +27,12 @@ data class UserPreferences(
     /** Development-only state for the mock billing repository. */
     val mockSubscriptionProductId: String? = null,
     val mockSubscriptionExpiresAt: Long = 0L,
+    /** Web shield (on-device DNS firewall) settings. */
+    val webShieldWanted: Boolean = false,
+    val webShieldBlockScams: Boolean = true,
+    val webShieldBlockTrackers: Boolean = true,
+    val webShieldAllowed: Set<String> = emptySet(),
+    val webShieldBlocked: Set<String> = emptySet(),
 )
 
 @Singleton
@@ -44,6 +50,11 @@ class UserPreferencesRepository @Inject constructor(
                 articlesRead = prefs[Keys.ARTICLES_READ] ?: emptySet(),
                 mockSubscriptionProductId = prefs[Keys.MOCK_PRODUCT],
                 mockSubscriptionExpiresAt = prefs[Keys.MOCK_EXPIRES] ?: 0L,
+                webShieldWanted = prefs[Keys.SHIELD_WANTED] ?: false,
+                webShieldBlockScams = prefs[Keys.SHIELD_SCAMS] ?: true,
+                webShieldBlockTrackers = prefs[Keys.SHIELD_TRACKERS] ?: true,
+                webShieldAllowed = prefs[Keys.SHIELD_ALLOWED] ?: emptySet(),
+                webShieldBlocked = prefs[Keys.SHIELD_BLOCKED] ?: emptySet(),
             )
         }
 
@@ -67,6 +78,24 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun setWebShieldWanted(wanted: Boolean) = dataStore.edit { it[Keys.SHIELD_WANTED] = wanted }
+    suspend fun setWebShieldBlockScams(enabled: Boolean) = dataStore.edit { it[Keys.SHIELD_SCAMS] = enabled }
+    suspend fun setWebShieldBlockTrackers(enabled: Boolean) = dataStore.edit { it[Keys.SHIELD_TRACKERS] = enabled }
+
+    /** Moves [domain] to the allow list (removing it from the block list), or removes it when [allowed] is false. */
+    suspend fun setWebShieldAllowed(domain: String, allowed: Boolean) = dataStore.edit {
+        val current = it[Keys.SHIELD_ALLOWED] ?: emptySet()
+        it[Keys.SHIELD_ALLOWED] = if (allowed) current + domain else current - domain
+        if (allowed) it[Keys.SHIELD_BLOCKED] = (it[Keys.SHIELD_BLOCKED] ?: emptySet()) - domain
+    }
+
+    /** Moves [domain] to the block list (removing it from the allow list), or removes it when [blocked] is false. */
+    suspend fun setWebShieldBlocked(domain: String, blocked: Boolean) = dataStore.edit {
+        val current = it[Keys.SHIELD_BLOCKED] ?: emptySet()
+        it[Keys.SHIELD_BLOCKED] = if (blocked) current + domain else current - domain
+        if (blocked) it[Keys.SHIELD_ALLOWED] = (it[Keys.SHIELD_ALLOWED] ?: emptySet()) - domain
+    }
+
     private object Keys {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val THEME = stringPreferencesKey("theme_mode")
@@ -75,5 +104,10 @@ class UserPreferencesRepository @Inject constructor(
         val ARTICLES_READ = stringSetPreferencesKey("articles_read")
         val MOCK_PRODUCT = stringPreferencesKey("mock_subscription_product")
         val MOCK_EXPIRES = longPreferencesKey("mock_subscription_expires")
+        val SHIELD_WANTED = booleanPreferencesKey("web_shield_wanted")
+        val SHIELD_SCAMS = booleanPreferencesKey("web_shield_block_scams")
+        val SHIELD_TRACKERS = booleanPreferencesKey("web_shield_block_trackers")
+        val SHIELD_ALLOWED = stringSetPreferencesKey("web_shield_allowed")
+        val SHIELD_BLOCKED = stringSetPreferencesKey("web_shield_blocked")
     }
 }

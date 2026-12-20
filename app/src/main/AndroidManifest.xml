@@ -8,7 +8,8 @@
 
     <!--
         Network access is used only by the optional, opt-in online protection features
-        (Settings > Online protection). Every online feature is off by default, and the offline
+        (Settings > Online protection) and the optional web shield, an on-device DNS firewall that
+        forwards allowed lookups to the phone's normal resolver. Every online feature is off by default, and the offline
         engines never use the network. Plain-text HTTP is blocked by the network security config.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -21,6 +22,9 @@
     <!-- Google Play services may merge advertising-ID access; CyberShield never uses it. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
+    <!-- Lets the scam app shield open Android's own uninstall prompt for a flagged app. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!--
         Package visibility (Android 11+): instead of the restricted QUERY_ALL_PACKAGES permission,
         CyberShield only asks to see apps that have a launcher icon, i.e. apps the user can open.
@@ -29,6 +33,22 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!--
+            Scam app shield: also see apps that declare the capabilities scam apps abuse, including ones
+            that hide their launcher icon. Still far narrower than QUERY_ALL_PACKAGES.
+        -->
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
+        <intent>
+            <action android:name="android.service.notification.NotificationListenerService" />
+        </intent>
+        <intent>
+            <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+        </intent>
+        <intent>
+            <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
         </intent>
     </queries>
 
@@ -64,6 +84,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
+            <!-- Scam app shield: "Open with CyberShield" or share an .apk file to check it before installing. -->
+            <intent-filter android:label="@string/check_apk_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+            </intent-filter>
+            <intent-filter android:label="@string/check_apk_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+            </intent-filter>
+
             <!-- "Check with CyberShield" in the text selection menu. -->
             <intent-filter android:label="@string/process_text_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
@@ -71,6 +104,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Web shield: on-device DNS firewall. Only Android can bind to it (BIND_VPN_SERVICE). -->
+        <service
+            android:name=".shield.WebShieldVpnService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="true" />
+        </service>
 
         <!-- Scam-alert push messages. Only used when Firebase is configured and alerts are on. -->
         <service

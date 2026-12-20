@@ -17,7 +17,7 @@ class ManifestPrivacyTest {
     }
 
     @Test fun noSmsOrBroadPackagePermissions() {
-        listOf("READ_SMS", "RECEIVE_SMS", "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_PHONE_STATE", "READ_CALL_LOG").forEach {
+        listOf("READ_SMS", "RECEIVE_SMS", "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_PHONE_STATE", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE").forEach {
             assertThat(manifest).doesNotContain("android.permission.$it\"")
         }
     }
@@ -31,5 +31,10 @@ class ManifestPrivacyTest {
 
     @Test fun backupsAreDisabled() {
         assertThat(manifest).contains("""android:allowBackup="false"""")
+    }
+
+    @Test fun webShieldServiceCanOnlyBeBoundByAndroid() {
+        val service = manifest.substringAfter("android:name=\".shield.WebShieldVpnService\"").substringBefore("</service>")
+        assertThat(service).contains("""android:permission="android.permission.BIND_VPN_SERVICE"""")
     }
 }
