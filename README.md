@@ -60,7 +60,7 @@ Kotlin 2.4 · Jetpack Compose (BOM 2026.12.00) · Material 3 with adaptive navig
 
 ## Setup
 
-1. Install **Android Studio** (latest stable) with Android SDK Platform 37.2 and JDK 17+ (the bundled JBR works).
+1. Install **Android Studio** (latest stable) with Android SDK Platform 37.2 and JDK 21 (the bundled JBR works; Robolectric needs Java 21 for Android 15+ tests).
 2. Open the project folder. Android Studio downloads Gradle 9.9.4 via the wrapper.
 3. Run the `app` configuration on a device or emulator (Android 8.0+).
 
