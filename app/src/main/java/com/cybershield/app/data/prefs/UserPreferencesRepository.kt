@@ -33,6 +33,9 @@ data class UserPreferences(
     val webShieldBlockTrackers: Boolean = true,
     val webShieldAllowed: Set<String> = emptySet(),
     val webShieldBlocked: Set<String> = emptySet(),
+    /** App firewall: package names whose internet access is cut off while [firewallEnabled] is on. */
+    val firewallEnabled: Boolean = false,
+    val firewallBlockedApps: Set<String> = emptySet(),
 )
 
 @Singleton
@@ -55,6 +58,8 @@ class UserPreferencesRepository @Inject constructor(
                 webShieldBlockTrackers = prefs[Keys.SHIELD_TRACKERS] ?: true,
                 webShieldAllowed = prefs[Keys.SHIELD_ALLOWED] ?: emptySet(),
                 webShieldBlocked = prefs[Keys.SHIELD_BLOCKED] ?: emptySet(),
+                firewallEnabled = prefs[Keys.FIREWALL_ENABLED] ?: false,
+                firewallBlockedApps = prefs[Keys.FIREWALL_BLOCKED] ?: emptySet(),
             )
         }
 
@@ -96,6 +101,21 @@ class UserPreferencesRepository @Inject constructor(
         if (blocked) it[Keys.SHIELD_ALLOWED] = (it[Keys.SHIELD_ALLOWED] ?: emptySet()) - domain
     }
 
+    suspend fun setFirewallEnabled(enabled: Boolean) = dataStore.edit { it[Keys.FIREWALL_ENABLED] = enabled }
+
+    /** Blocks or unblocks [packageName]. Blocking an app also turns the firewall on, since that's what the user expects. */
+    suspend fun setFirewallBlocked(packageName: String, blocked: Boolean) = dataStore.edit {
+        val current = it[Keys.FIREWALL_BLOCKED] ?: emptySet()
+        it[Keys.FIREWALL_BLOCKED] = if (blocked) current + packageName else current - packageName
+        if (blocked) it[Keys.FIREWALL_ENABLED] = true
+    }
+
+    /** Called when the user switches CyberShield's VPN off from Android settings, or another VPN replaces it. */
+    suspend fun turnOffVpnFeatures() = dataStore.edit {
+        it[Keys.SHIELD_WANTED] = false
+        it[Keys.FIREWALL_ENABLED] = false
+    }
+
     private object Keys {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val THEME = stringPreferencesKey("theme_mode")
@@ -109,5 +129,7 @@ class UserPreferencesRepository @Inject constructor(
         val SHIELD_TRACKERS = booleanPreferencesKey("web_shield_block_trackers")
         val SHIELD_ALLOWED = stringSetPreferencesKey("web_shield_allowed")
         val SHIELD_BLOCKED = stringSetPreferencesKey("web_shield_blocked")
+        val FIREWALL_ENABLED = booleanPreferencesKey("firewall_enabled")
+        val FIREWALL_BLOCKED = stringSetPreferencesKey("firewall_blocked_apps")
     }
 }

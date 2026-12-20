@@ -5,5 +5,6 @@
     <string name="share_target_label">Check with CyberShield</string>
     <string name="process_text_label">Check with CyberShield</string>
     <string name="web_shield_session">CyberShield web shield</string>
+    <string name="app_firewall_session">CyberShield app firewall</string>
     <string name="check_apk_label">Check with CyberShield</string>
 </resources>

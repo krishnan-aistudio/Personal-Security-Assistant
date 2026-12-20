@@ -42,7 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cybershield.app.shield.BlockedQuery
-import com.cybershield.app.shield.WebShieldVpnService
+import com.cybershield.app.shield.ShieldMode
 import com.cybershield.app.ui.components.CsCard
 import com.cybershield.app.ui.components.CsHeroCard
 import com.cybershield.app.ui.components.CsScreen
@@ -66,12 +66,14 @@ fun WebShieldScreen(
     val status = state.status
     val context = LocalContext.current
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) WebShieldVpnService.start(context)
+        if (result.resultCode == Activity.RESULT_OK) viewModel.turnOn()
     }
     val turnOn = {
         val prepare = VpnService.prepare(context)
-        if (prepare == null) WebShieldVpnService.start(context) else consent.launch(prepare)
+        if (prepare == null) viewModel.turnOn() else consent.launch(prepare)
     }
+    val active = status.running && status.mode == ShieldMode.WEB_SHIELD
+    val paused = state.wanted && status.mode == ShieldMode.FIREWALL
     var newDomain by rememberSaveable { mutableStateOf("") }
     var domainError by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -79,15 +81,19 @@ fun WebShieldScreen(
         item {
             CsHeroCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (status.running) CsColors.Teal400 else CsTheme.colors.onHero.copy(alpha = 0.6f))
+                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = if (active) CsColors.Teal400 else CsTheme.colors.onHero.copy(alpha = 0.6f))
                     Spacer(Modifier.width(Spacing.sm))
                     Text(
-                        if (status.running) "Web shield is on" else "Web shield is off",
+                        when {
+                            active -> "Web shield is on"
+                            paused -> "Web shield is paused"
+                            else -> "Web shield is off"
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         color = CsTheme.colors.onHero,
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(checked = status.running, onCheckedChange = { on -> if (on) turnOn() else WebShieldVpnService.stop(context) })
+                    Switch(checked = state.wanted && status.running, onCheckedChange = { on -> if (on) turnOn() else viewModel.turnOff() })
                 }
                 Text(
                     "Blocks scam, phishing and tracker websites in every app, using a local VPN that runs only on your phone. " +
@@ -95,7 +101,7 @@ fun WebShieldScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = CsTheme.colors.onHero.copy(alpha = 0.8f),
                 )
-                if (status.running) {
+                if (active) {
                     Spacer(Modifier.size(Spacing.lg))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Stat("${status.blocked}", "blocked")
@@ -104,8 +110,18 @@ fun WebShieldScreen(
                 }
             }
         }
+        if (paused) {
+            item {
+                InfoBanner(
+                    "The app firewall is on, and Android lets CyberShield run only one VPN at a time, so the web shield is paused. " +
+                        "It comes back by itself when you turn the app firewall off.",
+                    icon = Icons.Rounded.Info,
+                    tint = CsTheme.colors.riskMedium,
+                )
+            }
+        }
         status.error?.let { item { InfoBanner(it, icon = Icons.Rounded.Warning, tint = CsTheme.colors.riskHigh) } }
-        if (status.running && status.privateDnsBypass) {
+        if (active && status.privateDnsBypass) {
             item {
                 InfoBanner(
                     "Private DNS is set to a specific provider, so apps skip the shield. Set Private DNS to \"Automatic\" in Settings > Network.",
@@ -133,7 +149,7 @@ fun WebShieldScreen(
             )
         }
 
-        if (status.running) {
+        if (active) {
             item { SectionHeader("Recently blocked") }
             if (status.recentBlocked.isEmpty()) {
                 item {
