@@ -16,8 +16,17 @@ class ManifestPrivacyTest {
         assertThat(networkConfig).doesNotContain("""cleartextTrafficPermitted="true"""")
     }
 
-    @Test fun noSmsOrBroadPackagePermissions() {
-        listOf("READ_SMS", "RECEIVE_SMS", "QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_PHONE_STATE", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE").forEach {
+    @Test fun smsAccessIsReadOnly() {
+        // READ_SMS powers the opt-in inbox sorter. Receiving, sending or intercepting SMS stays off.
+        assertThat(manifest).contains("android.permission.READ_SMS\"")
+        listOf("RECEIVE_SMS", "SEND_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "WRITE_SMS").forEach {
+            assertThat(manifest).doesNotContain("android.permission.$it\"")
+        }
+        assertThat(manifest).doesNotContain("android.provider.Telephony.SMS_DELIVER")
+    }
+
+    @Test fun noBroadPackageOrPersonalDataPermissions() {
+        listOf("QUERY_ALL_PACKAGES", "READ_CONTACTS", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_PHONE_STATE", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE").forEach {
             assertThat(manifest).doesNotContain("android.permission.$it\"")
         }
     }

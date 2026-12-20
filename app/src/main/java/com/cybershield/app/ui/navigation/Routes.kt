@@ -21,6 +21,7 @@ import kotlin.reflect.KClass
 @Serializable data object LearnRoute
 @Serializable data object UrlScanRoute
 @Serializable data object SmsScanRoute
+@Serializable data object SmsInboxRoute
 @Serializable data object QrScanRoute
 /** Either a fresh in-memory result ([resultKey]) or a stored history entry ([historyId]). */
 @Serializable data class ScanResultRoute(val resultKey: String? = null, val historyId: Long = -1L)

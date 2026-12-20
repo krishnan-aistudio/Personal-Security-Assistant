@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.runtime.Composable
 import com.cybershield.app.ui.components.CsListItem
@@ -20,6 +21,7 @@ import com.cybershield.app.ui.components.SectionHeader
 fun ScanHubScreen(
     onScanLink: () -> Unit,
     onCheckSms: () -> Unit,
+    onOpenSmsInbox: () -> Unit,
     onScanQr: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenApkShield: () -> Unit,
@@ -48,6 +50,14 @@ fun ScanHubScreen(
                 subtitle = "Paste a suspicious message to detect KYC, OTP, prize and payment scams.",
                 icon = Icons.Rounded.Sms,
                 onClick = onCheckSms,
+            )
+        }
+        item {
+            CsListItem(
+                "Sort my SMS inbox",
+                subtitle = "Read the messages on this phone and sort them into scams, OTPs, bank alerts, promotions and personal.",
+                icon = Icons.Rounded.Inbox,
+                onClick = onOpenSmsInbox,
             )
         }
         item {

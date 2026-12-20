@@ -14,6 +14,7 @@ import com.cybershield.domain.engine.scoring.DefaultRiskScoringEngine
 import com.cybershield.domain.engine.scoring.RiskScoringEngine
 import com.cybershield.domain.engine.sms.RuleBasedSmsAnalyzer
 import com.cybershield.domain.engine.sms.SmsAnalyzer
+import com.cybershield.domain.engine.sms.SmsCategorizer
 import com.cybershield.domain.engine.url.DefaultUrlAnalyzer
 import com.cybershield.domain.engine.url.DomainBlocklist
 import com.cybershield.domain.engine.url.UrlAnalyzer
@@ -47,6 +48,9 @@ object EngineModule {
     @Provides @Singleton
     fun smsAnalyzer(urlAnalyzer: UrlAnalyzer, scoring: RiskScoringEngine): SmsAnalyzer =
         RuleBasedSmsAnalyzer(urlAnalyzer, scoring)
+
+    @Provides @Singleton
+    fun smsCategorizer(analyzer: SmsAnalyzer): SmsCategorizer = SmsCategorizer(analyzer)
 
     @Provides @Singleton
     fun qrAnalyzer(urlAnalyzer: UrlAnalyzer, scoring: RiskScoringEngine): QrAnalyzer =
