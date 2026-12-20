@@ -74,6 +74,10 @@ Command line:
 ./gradlew :app:assembleRelease        # minified release (sign with your own keystore)
 ```
 
+## Continuous integration
+
+`.github/workflows/android.yml` runs on every push to `main`, on pull requests and on demand. It runs all unit tests, builds the debug and minified release APKs, and uploads the debug APK (`CyberShield-debug-apk`) and test reports as artifacts. Download them from the run's summary page under **Actions**.
+
 ## Tests
 
 - **Engines (76 tests):** URL parsing, registrable domains, IP detection, URL risk scoring, brand impersonation, homoglyphs, shorteners, parameters, blocklist, classification bands, SMS scams (KYC, OTP, lottery, payment, electricity, courier, job, remote access), false positives on genuine OTP/debit alerts and personal messages, rule enable/disable, invalid rule patterns, QR content types, permission analysis, checkup scoring, redaction, and an **offline guarantee** test that fails if networking code appears in the engines.
