@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
@@ -27,6 +28,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cybershield.app.ui.components.CsCard
 import com.cybershield.app.ui.components.CsPrimaryButton
 import com.cybershield.app.ui.components.CsScreen
+import com.cybershield.app.ui.components.CsSecondaryButton
+import com.cybershield.app.data.online.Availability
+import com.cybershield.app.ui.online.FeatureGateCard
+import com.cybershield.app.ui.online.StatusRow
+import com.cybershield.app.ui.online.ToolState
+import com.cybershield.app.ui.online.problemMessage
+import com.cybershield.domain.online.AppReputation
+import com.cybershield.domain.online.CheckStatus
+import com.cybershield.domain.online.OnlineFeature
+import com.cybershield.domain.online.OnlineResult
 import com.cybershield.app.ui.components.ErrorState
 import com.cybershield.app.ui.components.IconBadge
 import com.cybershield.app.ui.components.InfoBanner
@@ -42,8 +53,11 @@ import java.util.Date
 fun AppPermissionDetailScreen(
     packageName: String,
     onBack: () -> Unit,
+    onOpenPremium: () -> Unit,
     viewModel: AppPermissionDetailViewModel = hiltViewModel(),
 ) {
+    val reputationAvailability by viewModel.reputationAvailability.collectAsStateWithLifecycle()
+    val reputation by viewModel.reputation.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load(packageName) }
@@ -84,6 +98,17 @@ fun AppPermissionDetailScreen(
                         onClick = { context.openAppSettings(app.packageName) },
                     )
                 }
+                if (reputationAvailability != null && reputationAvailability != Availability.NO_SERVER) {
+                    item {
+                        AppReputationCard(
+                            availability = reputationAvailability,
+                            state = reputation,
+                            onCheck = { viewModel.checkReputation(app.packageName) },
+                            onEnable = viewModel::enableReputation,
+                            onOpenPremium = onOpenPremium,
+                        )
+                    }
+                }
                 if (report.observations.isNotEmpty()) {
                     item {
                         CsCard {
@@ -114,6 +139,47 @@ fun AppPermissionDetailScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppReputationCard(
+    availability: Availability?,
+    state: ToolState<AppReputation>,
+    onCheck: () -> Unit,
+    onEnable: () -> Unit,
+    onOpenPremium: () -> Unit,
+) {
+    if (availability != Availability.ACTIVE) {
+        FeatureGateCard(OnlineFeature.APP_REPUTATION, availability, onEnable, onOpenPremium)
+        return
+    }
+    CsCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("Malware check", style = MaterialTheme.typography.titleSmall)
+            when (val result = state.result) {
+                is OnlineResult.Success -> {
+                    val rep = result.value
+                    StatusRow(
+                        when (rep.verdict) {
+                            AppReputation.Verdict.DANGEROUS -> CheckStatus.DANGER
+                            AppReputation.Verdict.SUSPICIOUS -> CheckStatus.WARNING
+                            AppReputation.Verdict.NO_DETECTIONS -> CheckStatus.CLEAN
+                            AppReputation.Verdict.UNKNOWN -> CheckStatus.UNAVAILABLE
+                        },
+                        rep.verdict.label,
+                        rep.explanation,
+                    )
+                }
+                null -> Text(
+                    "Look this exact version up in the VirusTotal database of 70+ antivirus engines. Only a fingerprint of the app is sent.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> result.problemMessage()?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+            }
+            CsSecondaryButton(if (state.result == null) "Check with VirusTotal" else "Check again", onClick = onCheck, icon = Icons.Rounded.Security, enabled = !state.loading)
         }
     }
 }

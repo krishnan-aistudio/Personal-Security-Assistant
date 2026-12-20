@@ -8,7 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cybershield.app.data.online.AlertNotifier
 import com.cybershield.app.ui.CyberShieldRoot
+import com.cybershield.app.ui.navigation.ScamAlertsRoute
 import com.cybershield.app.ui.MainViewModel
 import com.cybershield.app.ui.theme.CyberShieldTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,5 +48,6 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         if (!text.isNullOrBlank()) viewModel.onSharedText(text)
+        if (intent?.getBooleanExtra(AlertNotifier.EXTRA_OPEN_ALERTS, false) == true) viewModel.openRoute(ScamAlertsRoute)
     }
 }

@@ -21,6 +21,10 @@ interface ScanHistoryRepository {
     suspend fun delete(id: Long)
     suspend fun clear()
     suspend fun deleteOlderThan(cutoffMillis: Long): Int
+    /** Every stored record with its findings, for encrypted backup. */
+    suspend fun exportAll(): List<ScanRecord>
+    /** Restores records from a backup, skipping ones already present. Returns how many were added. */
+    suspend fun importRecords(records: List<ScanRecord>): Int
 }
 
 interface SecurityRuleRepository {

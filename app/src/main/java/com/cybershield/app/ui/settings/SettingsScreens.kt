@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -55,6 +56,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenOnline: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
@@ -112,13 +114,26 @@ fun SettingsScreen(
         }
 
         item { SectionHeader("Protection") }
+        item {
+            CsListItem(
+                "Online protection",
+                subtitle = "Optional live threat feeds, breach checks, scam alerts and more. Off by default.",
+                icon = Icons.Rounded.Public,
+                onClick = onOpenOnline,
+            )
+        }
         item { CsListItem("SMS detection rules", subtitle = "See the rules CyberShield uses", icon = Icons.AutoMirrored.Rounded.Rule, onClick = onOpenRules) }
         item { CsListItem("CyberShield Premium", icon = Icons.Rounded.WorkspacePremium, onClick = onOpenPremium) }
 
         item { SectionHeader("About") }
         item { CsListItem("Privacy policy", icon = Icons.Rounded.Policy, onClick = onOpenPrivacyPolicy) }
         item { CsListItem("About CyberShield", icon = Icons.Rounded.Info, onClick = onOpenAbout) }
-        item { InfoBanner("CyberShield has no account, no login and no internet permission.", icon = Icons.Rounded.Lock) }
+        item {
+            InfoBanner(
+                "CyberShield has no account and no login. Scans run on your phone; online checks happen only if you turn them on.",
+                icon = Icons.Rounded.Lock,
+            )
+        }
     }
 
     if (confirmDelete) {

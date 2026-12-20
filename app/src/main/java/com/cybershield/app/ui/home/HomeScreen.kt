@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +76,7 @@ fun HomeScreen(
     onOpenPremium: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLearn: () -> Unit,
+    onOpenOnlineTools: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -127,6 +129,15 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                CsListItem(
+                    "Online tools",
+                    subtitle = "Breach checks, scam numbers, Wi-Fi safety and scam alerts",
+                    icon = Icons.Rounded.Public,
+                    onClick = onOpenOnlineTools,
+                )
             }
 
             item { SectionHeader("Recent activity", actionLabel = "See all", onAction = onOpenHistory) }
