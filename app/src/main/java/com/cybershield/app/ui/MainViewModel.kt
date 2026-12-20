@@ -46,6 +46,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { _navigation.send(if (looksLikeSingleLink) UrlScanRoute else SmsScanRoute) }
     }
 
+    fun openRoute(route: Any) {
+        viewModelScope.launch { _navigation.send(route) }
+    }
+
     fun completeOnboarding() {
         viewModelScope.launch { preferences.setOnboardingCompleted() }
     }

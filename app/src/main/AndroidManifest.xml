@@ -7,12 +7,19 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!--
-        Privacy guarantee: CyberShield has no backend and never uploads data.
-        Libraries (e.g. ML Kit telemetry) may merge network permissions; they are removed here,
-        so the app cannot open network connections at all.
+        Network access is used only by the optional, opt-in online protection features
+        (Settings > Online protection). Every online feature is off by default, and the offline
+        engines never use the network. Plain-text HTTP is blocked by the network security config.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Wi-Fi safety check: reads the current network's security type. No location permission is used. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Scam alert notifications (asked for only when the user turns scam alerts on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Google Play services may merge advertising-ID access; CyberShield never uses it. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
     <!--
         Package visibility (Android 11+): instead of the restricted QUERY_ALL_PACKAGES permission,
@@ -35,6 +42,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.CyberShield.Starting"
         tools:targetApi="34">
 
@@ -63,5 +71,31 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Scam-alert push messages. Only used when Firebase is configured and alerts are on. -->
+        <service
+            android:name=".data.online.AlertMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Firebase stays dormant until the user turns scam alerts on: no automatic token, no analytics. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+
+        <!--
+            Library telemetry (ML Kit and Firebase usage logs) is disabled by removing the transport
+            backend, so the only network traffic is the online checks the user turned on.
+        -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
     </application>
 </manifest>

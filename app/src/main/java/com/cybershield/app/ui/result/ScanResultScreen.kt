@@ -19,6 +19,11 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.cybershield.app.ui.online.StatusRow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -72,8 +77,43 @@ import java.util.Date
 private const val OFFLINE_NOTE =
     "CyberShield checks offline using built-in rules. It cannot detect newly reported threats, so always stay cautious."
 
+private const val ONLINE_NOTE =
+    "This result includes live online checks. New scams appear every day, so stay cautious even when nothing was found."
+
+@Composable
+private fun OnlineChecksCard(online: OnlineChecksUi, onOpenSettings: () -> Unit) {
+    CsCard {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("Online checks", style = MaterialTheme.typography.titleSmall)
+            when (online) {
+                OnlineChecksUi.Hidden -> Unit
+                OnlineChecksUi.Off -> {
+                    Text(
+                        "Check this link against live threat feeds, see where it really leads and how old the website is. Off until you turn it on.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CsSecondaryButton("Set up online checks", onClick = onOpenSettings, icon = Icons.Rounded.Public)
+                }
+                OnlineChecksUi.Running -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Checking online…", style = MaterialTheme.typography.bodyMedium)
+                }
+                is OnlineChecksUi.Done -> {
+                    if (online.outcomes.isEmpty()) {
+                        Text("No online checks could run for this link.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    online.outcomes.forEach { StatusRow(it.status, it.feature.title, it.summary) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ScanResultScreen(
+    onOpenOnlineSettings: () -> Unit,
     resultKey: String?,
     historyId: Long?,
     onBack: () -> Unit,
@@ -83,6 +123,12 @@ fun ScanResultScreen(
 ) {
     LaunchedEffect(resultKey, historyId) { viewModel.load(resultKey, historyId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val onlineChecks by viewModel.onlineChecks.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        // Picks up online checks the user just turned on in settings.
+        if (onlineChecks is OnlineChecksUi.Off) viewModel.refreshOnline()
+        onPauseOrDispose { }
+    }
     val snackbar = remember { SnackbarHostState() }
 
     CsScreen(
@@ -128,7 +174,7 @@ fun ScanResultScreen(
                 }
                 item { LearnMoreRow(record.scanType, onOpenArticle) }
             }
-            is ScanResultUiState.Fresh -> freshResult(s.outcome, onOpenArticle, onScanAnother, snackbar)
+            is ScanResultUiState.Fresh -> freshResult(s.outcome, onlineChecks, onOpenOnlineSettings, onOpenArticle, onScanAnother, snackbar)
         }
     }
 }
@@ -146,15 +192,19 @@ private fun recommendationFor(type: ScanType, level: RiskLevel) = recommendation
 
 private fun androidx.compose.foundation.lazy.LazyListScope.freshResult(
     outcome: ScanOutcome,
+    online: OnlineChecksUi,
+    onOpenOnlineSettings: () -> Unit,
     onOpenArticle: (String) -> Unit,
     onScanAnother: (Any) -> Unit,
     snackbar: SnackbarHostState,
 ) {
-    val (type, assessment) = when (outcome) {
+    val (type, offlineAssessment) = when (outcome) {
         is ScanOutcome.Url -> ScanType.URL to outcome.result.assessment
         is ScanOutcome.Sms -> ScanType.SMS to outcome.result.assessment
         is ScanOutcome.Qr -> ScanType.QR to outcome.result.assessment
     }
+    // When online checks ran, the score includes their findings, scored with the same rules.
+    val assessment = (online as? OnlineChecksUi.Done)?.combined ?: offlineAssessment
     item {
         RiskSummaryCard(
             score = assessment.score,
@@ -174,9 +224,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.freshResult(
             if (outcome.result.detectedUrls.isNotEmpty()) item { DetectedLinksCard(outcome.result.detectedUrls, snackbar) }
         }
     }
+    if (online != OnlineChecksUi.Hidden) item { OnlineChecksCard(online, onOpenOnlineSettings) }
     item { FindingsCard(assessment.findings, assessment.level) }
     item { RecommendationCard(assessment.recommendation) }
-    item { InfoBanner(OFFLINE_NOTE, icon = Icons.Rounded.CloudOff) }
+    item {
+        if (online is OnlineChecksUi.Done) {
+            InfoBanner(ONLINE_NOTE, icon = Icons.Rounded.Public)
+        } else {
+            InfoBanner(OFFLINE_NOTE, icon = Icons.Rounded.CloudOff)
+        }
+    }
     if (outcome.historyId == null) {
         item { InfoBanner("Scan history is turned off, so this result was not saved.", icon = Icons.Rounded.Lock) }
     }

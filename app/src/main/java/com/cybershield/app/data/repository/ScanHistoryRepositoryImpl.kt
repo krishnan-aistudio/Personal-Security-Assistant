@@ -56,6 +56,28 @@ class ScanHistoryRepositoryImpl @Inject constructor(
     override suspend fun clear() = withContext(io) { dao.clear() }
     override suspend fun deleteOlderThan(cutoffMillis: Long): Int = withContext(io) { dao.deleteOlderThan(cutoffMillis) }
 
+    override suspend fun exportAll(): List<ScanRecord> = withContext(io) {
+        dao.allWithFindings().map { it.scan.toRecord(it.findings) }
+    }
+
+    override suspend fun importRecords(records: List<ScanRecord>): Int = withContext(io) {
+        var added = 0
+        for (record in records) {
+            if (dao.countMatching(record.inputHash, record.scannedAt) > 0) continue
+            val entity = ScanHistoryEntity(
+                scanType = record.scanType.name,
+                inputHash = record.inputHash,
+                riskScore = record.riskScore.coerceIn(0, 100),
+                riskLevel = record.riskLevel.name,
+                resultSummary = record.resultSummary.take(MAX_SUMMARY),
+                scannedAt = record.scannedAt,
+            )
+            dao.insertScanWithFindings(entity, record.findings.map { it.toEntity() })
+            added++
+        }
+        added
+    }
+
     private companion object {
         const val MAX_SUMMARY = 300
     }

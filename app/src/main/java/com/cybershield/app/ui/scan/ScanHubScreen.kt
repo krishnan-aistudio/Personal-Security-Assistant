@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sms
@@ -19,11 +20,12 @@ fun ScanHubScreen(
     onCheckSms: () -> Unit,
     onScanQr: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenOnlineTools: () -> Unit,
 ) {
     CsScreen(title = "Scan") {
         item {
             InfoBanner(
-                "All checks run on your phone. Nothing you scan is uploaded.",
+                "Scans run on your phone. Optional online checks run only if you turn them on.",
                 icon = Icons.Rounded.CloudOff,
             )
         }
@@ -53,6 +55,14 @@ fun ScanHubScreen(
             )
         }
         item { SectionHeader("More") }
+        item {
+            CsListItem(
+                "Online tools",
+                subtitle = "Password and e-mail breach checks, scam numbers, Wi-Fi safety, scam alerts.",
+                icon = Icons.Rounded.Public,
+                onClick = onOpenOnlineTools,
+            )
+        }
         item {
             CsListItem(
                 "Scan history",
