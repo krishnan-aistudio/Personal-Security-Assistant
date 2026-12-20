@@ -10,6 +10,8 @@ enum class PremiumFeature(val title: String, val description: String) {
     EXTENDED_HISTORY("1-year scan history", "Keep scan history for 365 days instead of 30."),
     HISTORY_EXPORT("Export history", "Export your redacted scan history as a CSV file."),
     CUSTOM_RULE_TUNING("Rule tuning", "Switch individual SMS detection rules on or off."),
+    AI_ANALYSIS("AI message analysis", "Get a deeper, AI-powered explanation of a suspicious message."),
+    CLOUD_BACKUP("Encrypted cloud backup", "Back up and restore your history and settings with end-to-end encryption."),
 }
 
 data class SubscriptionPlan(

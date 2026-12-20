@@ -40,7 +40,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenPrivacyPolicy: () -> Unit) {
                 Text("How CyberShield works", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(Spacing.sm))
                 Text(
-                    "CyberShield checks links, messages and QR codes with transparent, rule-based engines that run entirely on your phone. Each warning sign adds points to a 0–100 risk score: 0–24 low, 25–49 medium, 50–74 high and 75–100 very high.",
+                    "CyberShield checks links, messages and QR codes with transparent, rule-based engines that run entirely on your phone. Optional online checks, which you turn on yourself, add live threat feeds, redirect and domain-age checks, breach checks and more. Each warning sign adds points to a 0–100 risk score: 0–24 low, 25–49 medium, 50–74 high and 75–100 very high.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -50,7 +50,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenPrivacyPolicy: () -> Unit) {
                 Text("Limitations", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(Spacing.sm))
                 listOf(
-                    "Offline rules cannot detect newly reported threats or brand-new scam wording.",
+                    "Offline rules cannot detect newly reported threats or brand-new scam wording. Online checks narrow this gap but cannot close it.",
                     "A low score means no warning signs matched. It is not a guarantee of safety.",
                     "The permission checker shows access, not intent. It cannot detect malware.",
                     "The security checkup only reflects the checks it lists.",
@@ -85,7 +85,15 @@ private data class PolicySection(val title: String, val body: String)
 private val policy = listOf(
     PolicySection(
         "Summary",
-        "CyberShield is designed to work without collecting personal data. There is no account, no login and no backend server, and CyberShield never uploads your data. Its only network use is the optional web shield, which passes your phone's DNS lookups (website names) on to your network's usual DNS server, exactly where they would go without CyberShield.",
+        "CyberShield is designed to work without collecting personal data. There is no account and no login. All scanning works offline. Online protection is optional: every online feature is off until you turn it on in Settings > Online protection, and each one tells you exactly what it sends before you enable it.",
+    ),
+    PolicySection(
+        "Optional online features",
+        "Live threat feeds send anonymous 4-byte hash prefixes of a link and its domain name to the CyberShield server, which asks Google Safe Browsing and abuse.ch URLhaus; the link itself is never sent. Link expansion contacts the websites in a redirect chain directly, without cookies and without loading pages. Domain age sends the domain name to rdap.org and the domain's registry. The password check sends only the first 5 characters of the password's SHA-1 hash to Have I Been Pwned. The e-mail breach check sends the address you type to the CyberShield server, which asks Have I Been Pwned and does not store it. App reputation sends a SHA-256 fingerprint of an app's installation file, which the server looks up in VirusTotal. Scam number lookup and reports send a one-way hash of the number or sender ID. Scam alerts send your chosen region code; when push alerts are set up the phone subscribes to a regional Firebase Cloud Messaging topic. The Wi-Fi check reads the network's security type and resolves public test names. AI analysis, which you start yourself for each message, sends the message with numbers, links, e-mail addresses and UPI IDs removed on the phone first; the server forwards it to Anthropic's Claude and does not store it. Encrypted backup uploads data encrypted on the phone with a key derived from your recovery code; the server cannot read it.",
+    ),
+    PolicySection(
+        "What the server keeps",
+        "The CyberShield server keeps: short-lived caches of threat-feed and VirusTotal answers keyed by hashes or domains; daily request counters per random install ID to prevent abuse; scam-number reports as number hashes with a hashed install ID and a category; regional scam alerts; and encrypted backups. It keeps no message text, links, e-mail addresses, phone numbers, IP address logs or device identifiers. You can reset the random install ID or turn every online feature off in Settings.",
     ),
     PolicySection(
         "What stays on your phone",
@@ -101,7 +109,7 @@ private val policy = listOf(
     ),
     PolicySection(
         "Sharing and backups",
-        "CyberShield does not share data with anyone and contains no advertising or analytics SDKs. App data is excluded from cloud backups and device-to-device transfers.",
+        "CyberShield does not sell or share data and contains no advertising or analytics SDKs. Library telemetry and the advertising ID are disabled. App data is excluded from Android cloud backups and device-to-device transfers; the optional encrypted backup is the only way to copy it off the phone.",
     ),
     PolicySection(
         "Purchases",

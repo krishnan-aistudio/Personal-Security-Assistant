@@ -35,6 +35,14 @@ import kotlin.reflect.KClass
 @Serializable data object PrivacyPolicyRoute
 @Serializable data object ApkShieldRoute
 @Serializable data object WebShieldRoute
+@Serializable data object OnlineSettingsRoute
+@Serializable data object OnlineToolsRoute
+@Serializable data object PasswordCheckRoute
+@Serializable data object EmailBreachRoute
+@Serializable data object NumberCheckRoute
+@Serializable data object WifiCheckRoute
+@Serializable data object ScamAlertsRoute
+@Serializable data object BackupRoute
 
 enum class TopLevelDestination(
     val label: String,

@@ -1,6 +1,6 @@
 # CyberShield – Personal Security Assistant
 
-CyberShield helps everyday smartphone users spot phishing links, scam SMS, malicious QR codes and over-reaching app permissions. Everything runs **on the device**: no account, no login and no backend. The only network use is the optional web shield, an on-device DNS firewall that forwards allowed lookups to the phone's normal resolver.
+CyberShield helps everyday smartphone users spot phishing links, scam SMS, malicious QR codes and over-reaching app permissions. Every scan runs **on the device**, with no account and no login. **Optional online protection** (off by default, opt-in per feature) adds live threat feeds, breach checks, scam-number reports, scam alerts and more, through a small privacy-preserving server in [`server/`](server/README.md) that you can run on Cloudflare's free tier or on your own machine. The optional **web shield** is an on-device DNS firewall (local VPN) that forwards allowed lookups to the phone's normal resolver and sends nothing to the CyberShield server.
 
 ## Features
 
@@ -16,6 +16,7 @@ CyberShield helps everyday smartphone users spot phishing links, scam SMS, malic
 | **Learn** | 10 offline guides (phishing, UPI, QR scams, OTP fraud, fake bank SMS, passwords, public Wi-Fi, social engineering, fake jobs, shopping scams) with categories, search, article detail, progress and 12 quick tips. |
 | **History** | Room database storing only redacted summaries (query values and token-like path segments masked) and an HMAC fingerprint keyed in the **Android Keystore**. Filtering, delete, clear all, retention (30 days free / 365 Premium), CSV export (Premium). |
 | **Premium** | `SubscriptionRepository`, `EntitlementManager`, `PremiumFeatureGate`, `SubscriptionStatus`. A mock repository simulates purchases for development; Play Billing is isolated behind the interface and selected only in `di/BillingModule.kt`. Core protection is never paywalled. |
+| **Online protection (opt-in)** | Each feature is off until the user turns it on, after a dialog that shows exactly what is sent and to whom. **Live threat feeds:** Google Safe Browsing v5 hash search (only 4-byte hash prefixes leave the phone; full-hash matching happens on the device) and abuse.ch URLhaus by domain. **Link expansion:** follows redirects hop by hop with HEAD requests, no cookies, never loads pages, and analyses the real destination. **Domain age:** public RDAP lookup, warns on domains younger than 30 / 180 days. **Password breach check:** Have I Been Pwned k-anonymity range API (5-character SHA-1 prefix). **E-mail breach check** (HIBP, via the server, not stored). **App reputation:** VirusTotal lookup by APK SHA-256. **Scam numbers:** community reports keyed by a hash of the normalised number or Indian DLT sender ID. **Wi-Fi safety:** security type, captive portal, VPN / Private DNS, DNS-hijack and NXDOMAIN-rewrite tests, no location permission. **Scam alerts:** regional alerts by background check and optional FCM topic push (no device tokens stored). **AI analysis** (Premium, user-started): message redacted on the phone, then classified by Claude. **Encrypted backup** (Premium): AES-256-GCM, key derived from a recovery code that never leaves the phone. Online findings are merged into the same transparent 0–100 score. |
 | **Settings / About** | Theme (system/light/dark), history toggle, delete all data, detection rule list, privacy policy, about & limitations. |
 
 ## Risk scoring
@@ -45,8 +46,13 @@ Every result shows the score, category, each reason with its points, a recommend
   premium/      SubscriptionRepository, EntitlementManager, PremiumFeatureGate
   repository/   repository interfaces, InputHasher
   usecase/      ScanUrl/ScanSms/ScanQr use cases
+  online/       opt-in online features: settings, Safe Browsing hashing, URL signal evaluation,
+                password k-anonymity, phone normalisation, message redaction, Wi-Fi evaluation,
+                app reputation verdicts, backup crypto (still no network code: the app does the I/O)
 :app     (Android: Compose UI, MVVM, Hilt, Room, DataStore, CameraX, ML Kit)
   data/         Room entities & DAOs, repositories, DataStore prefs, Keystore hasher, platform sources, learn content
+  data/online/  HTTPS client, server client, direct lookups (RDAP, Pwned Passwords, redirects),
+                Wi-Fi probe, alerts (WorkManager + optional FCM), encrypted backup
   billing/      MockSubscriptionRepository
   di/           Hilt modules (engines, data, billing)
   ui/           theme + design system components, navigation, feature screens and ViewModels
@@ -59,6 +65,14 @@ Every analyzer is an interface with a default implementation, injected with Hilt
 Kotlin 2.4 · Jetpack Compose (BOM 2026.12.00) · Material 3 with adaptive navigation (bottom bar on phones, rail on tablets) · MVVM + Clean Architecture · Hilt 2.61 · Room 2.8 · DataStore 1.3 · Coroutines & Flow · type-safe Navigation Compose 2.10 · CameraX 1.7 · ML Kit Barcode Scanning 17.3 (bundled) · Play Billing 9.2 (dependency, isolated) · AGP 9.5 · Gradle 9.9.
 
 - `minSdk` 26, `targetSdk` 37, `compileSdk` 37.2 (minor API level 2, required by Compose 1.13).
+
+## Online protection setup
+
+Online features are optional. Without any setup the app offers the ones that need no server (link expansion, domain age, password breach check, Wi-Fi check). To enable the rest:
+
+1. Deploy the server: see [server/README.md](server/README.md) (Cloudflare Workers + D1 free tier, or Node.js on your own machine; the same code runs on both).
+2. Add `cybershield.backendUrl=https://...` to `local.properties` (and the optional `cybershield.firebase.*` values for push alerts).
+3. Add whichever API keys you have to the server. Each missing key just switches that feature off.
 
 ## Setup
 
@@ -82,12 +96,16 @@ Command line:
 
 ## Tests
 
-- **Engines (76 tests):** URL parsing, registrable domains, IP detection, URL risk scoring, brand impersonation, homoglyphs, shorteners, parameters, blocklist, classification bands, SMS scams (KYC, OTP, lottery, payment, electricity, courier, job, remote access), false positives on genuine OTP/debit alerts and personal messages, rule enable/disable, invalid rule patterns, QR content types, permission analysis, checkup scoring, redaction, and an **offline guarantee** test that fails if networking code appears in the engines.
-- **App (25 tests):** Room DAO operations, cascade deletes, retention, rule seeding; repository privacy tests proving query values, OTPs and SMS text never reach the database and nothing is stored when history is off; camera permission denial states; manifest privacy checks; platform code on **Android 8.0, 10, 12, 13 and 16** via Robolectric.
+- **Server (15 tests, `cd server && npm test`):** hash-prefix-only threat lookups and caching, input validation, VirusTotal and HIBP handling (e-mail never stored), one report per install for scam numbers, admin-only alerts with regional push topics, AI endpoint, encrypted backup ownership, and rate limiting.
+
+- **Engines (94 tests):** online-feature logic (Safe Browsing expressions per the spec example, hash-prefix matching, domain-age bands, redirect evaluation, HIBP range parsing, phone and sender-ID normalisation, message redaction, Wi-Fi scoring, VirusTotal verdicts, backup encryption round-trip and wrong-key rejection),  URL parsing, registrable domains, IP detection, URL risk scoring, brand impersonation, homoglyphs, shorteners, parameters, blocklist, classification bands, SMS scams (KYC, OTP, lottery, payment, electricity, courier, job, remote access), false positives on genuine OTP/debit alerts and personal messages, rule enable/disable, invalid rule patterns, QR content types, permission analysis, checkup scoring, redaction, and an **offline guarantee** test that fails if networking code appears in the engines.
+- **App (25 tests):** Room DAO operations, cascade deletes, retention, rule seeding; repository privacy tests proving query values, OTPs and SMS text never reach the database and nothing is stored when history is off; camera permission denial states; manifest privacy checks (HTTPS-only network config, no SMS/contacts/location permissions, advertising ID and library telemetry removed); platform code on **Android 8.0, 10, 12, 13 and 16** via Robolectric.
 
 ## Going to production
 
 - **Blocklist:** `app/src/main/assets/blocklist/domains.txt` ships with test entries only. Populate it at build time from a threat feed you are licensed to redistribute.
 - **Billing:** create subscription products in Play Console, add a `PlayBillingSubscriptionRepository` implementing `SubscriptionRepository` (Play Billing is already a dependency), and switch the binding in `di/BillingModule.kt` (or use the `USE_PLAY_BILLING` build flag). No engine or screen changes are needed.
 - **Signing:** configure a release signing config; keystores are git-ignored.
+- **Online services:** Google Safe Browsing and the free VirusTotal API are licensed for non-commercial use; a paid app should switch to Google Web Risk and VirusTotal premium. HIBP e-mail search needs a paid key.
+- **Server abuse protection:** requests are rate-limited per random install ID; consider adding Play Integrity checks before a large launch, and verify Premium purchases on the server once Play Billing is live.
 - **Privacy policy:** the in-app policy reflects the current behaviour; publish the same text on your Play listing and add a contact address.

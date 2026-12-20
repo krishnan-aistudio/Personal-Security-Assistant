@@ -55,6 +55,23 @@ import com.cybershield.app.ui.navigation.SettingsRoute
 import com.cybershield.app.ui.navigation.SmsScanRoute
 import com.cybershield.app.ui.navigation.TopLevelDestination
 import com.cybershield.app.ui.navigation.UrlScanRoute
+import com.cybershield.app.ui.navigation.BackupRoute
+import com.cybershield.app.ui.navigation.EmailBreachRoute
+import com.cybershield.app.ui.navigation.NumberCheckRoute
+import com.cybershield.app.ui.navigation.OnlineSettingsRoute
+import com.cybershield.app.ui.navigation.OnlineToolsRoute
+import com.cybershield.app.ui.navigation.PasswordCheckRoute
+import com.cybershield.app.ui.navigation.ScamAlertsRoute
+import com.cybershield.app.ui.navigation.WifiCheckRoute
+import com.cybershield.app.ui.online.BackupScreen
+import com.cybershield.app.ui.online.EmailBreachScreen
+import com.cybershield.app.ui.online.NumberCheckScreen
+import com.cybershield.app.ui.online.OnlineSettingsScreen
+import com.cybershield.app.ui.online.OnlineTool
+import com.cybershield.app.ui.online.OnlineToolsScreen
+import com.cybershield.app.ui.online.PasswordCheckScreen
+import com.cybershield.app.ui.online.ScamAlertsScreen
+import com.cybershield.app.ui.online.WifiCheckScreen
 import com.cybershield.app.ui.onboarding.OnboardingScreen
 import com.cybershield.app.ui.premium.PremiumScreen
 import com.cybershield.app.ui.privacy.AppPermissionDetailScreen
@@ -148,6 +165,7 @@ private fun CyberShieldNavHost(
                 onOpenPremium = { navController.navigate(PremiumRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onOpenLearn = { navController.navigateToTopLevel(TopLevelDestination.LEARN) },
+                onOpenOnlineTools = { navController.navigate(OnlineToolsRoute) },
             )
         }
         composable<ScanHubRoute> {
@@ -158,6 +176,7 @@ private fun CyberShieldNavHost(
                 onOpenHistory = { navController.navigate(HistoryRoute) },
                 onOpenApkShield = { navController.navigate(ApkShieldRoute) },
                 onOpenWebShield = { navController.navigate(WebShieldRoute) },
+                onOpenOnlineTools = { navController.navigate(OnlineToolsRoute) },
             )
         }
         composable<PrivacyRoute> {
@@ -177,7 +196,11 @@ private fun CyberShieldNavHost(
             UrlScanScreen(onBack = back, onResult = { navController.navigate(ScanResultRoute(resultKey = it)) })
         }
         composable<SmsScanRoute> {
-            SmsScanScreen(onBack = back, onResult = { navController.navigate(ScanResultRoute(resultKey = it)) })
+            SmsScanScreen(
+                onBack = back,
+                onResult = { navController.navigate(ScanResultRoute(resultKey = it)) },
+                onOpenPremium = { navController.navigate(PremiumRoute) },
+            )
         }
         composable<QrScanRoute> {
             QrScanScreen(
@@ -190,6 +213,7 @@ private fun CyberShieldNavHost(
         composable<ScanResultRoute> { entry ->
             val route = entry.toRoute<ScanResultRoute>()
             ScanResultScreen(
+                onOpenOnlineSettings = { navController.navigate(OnlineSettingsRoute) },
                 resultKey = route.resultKey,
                 historyId = route.historyId.takeIf { it >= 0 },
                 onBack = back,
@@ -206,7 +230,11 @@ private fun CyberShieldNavHost(
             )
         }
         composable<AppPermissionDetailRoute> { entry ->
-            AppPermissionDetailScreen(packageName = entry.toRoute<AppPermissionDetailRoute>().packageName, onBack = back)
+            AppPermissionDetailScreen(
+                packageName = entry.toRoute<AppPermissionDetailRoute>().packageName,
+                onBack = back,
+                onOpenPremium = { navController.navigate(PremiumRoute) },
+            )
         }
         composable<SecurityTipsRoute> {
             SecurityTipsScreen(onBack = back, onOpenArticle = { navController.navigate(ArticleRoute(it)) })
@@ -227,6 +255,7 @@ private fun CyberShieldNavHost(
                 onOpenAbout = { navController.navigate(AboutRoute) },
                 onOpenPrivacyPolicy = { navController.navigate(PrivacyPolicyRoute) },
                 onOpenHistory = { navController.navigate(HistoryRoute) },
+                onOpenOnline = { navController.navigate(OnlineSettingsRoute) },
             )
         }
         composable<DetectionRulesRoute> { DetectionRulesScreen(onBack = back, onOpenPremium = { navController.navigate(PremiumRoute) }) }
@@ -234,5 +263,32 @@ private fun CyberShieldNavHost(
         composable<PrivacyPolicyRoute> { PrivacyPolicyScreen(onBack = back) }
         composable<ApkShieldRoute> { ApkShieldScreen(onBack = back) }
         composable<WebShieldRoute> { WebShieldScreen(onBack = back) }
+
+        val premium: () -> Unit = { navController.navigate(PremiumRoute) }
+        composable<OnlineSettingsRoute> { OnlineSettingsScreen(onBack = back, onOpenPremium = premium) }
+        composable<OnlineToolsRoute> {
+            OnlineToolsScreen(
+                onBack = back,
+                onOpenTool = { tool ->
+                    navController.navigate(
+                        when (tool) {
+                            OnlineTool.PASSWORD -> PasswordCheckRoute
+                            OnlineTool.EMAIL -> EmailBreachRoute
+                            OnlineTool.NUMBER -> NumberCheckRoute
+                            OnlineTool.WIFI -> WifiCheckRoute
+                            OnlineTool.ALERTS -> ScamAlertsRoute
+                            OnlineTool.BACKUP -> BackupRoute
+                        },
+                    )
+                },
+                onOpenSettings = { navController.navigate(OnlineSettingsRoute) },
+            )
+        }
+        composable<PasswordCheckRoute> { PasswordCheckScreen(onBack = back, onOpenPremium = premium) }
+        composable<EmailBreachRoute> { EmailBreachScreen(onBack = back, onOpenPremium = premium) }
+        composable<NumberCheckRoute> { NumberCheckScreen(onBack = back, onOpenPremium = premium) }
+        composable<WifiCheckRoute> { WifiCheckScreen(onBack = back, onOpenPremium = premium) }
+        composable<ScamAlertsRoute> { ScamAlertsScreen(onBack = back, onOpenPremium = premium) }
+        composable<BackupRoute> { BackupScreen(onBack = back, onOpenPremium = premium) }
     }
 }

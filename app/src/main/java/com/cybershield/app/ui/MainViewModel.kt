@@ -56,6 +56,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { _navigation.send(ApkShieldRoute) }
     }
 
+    fun openRoute(route: Any) {
+        viewModelScope.launch { _navigation.send(route) }
+    }
+
     fun completeOnboarding() {
         viewModelScope.launch { preferences.setOnboardingCompleted() }
     }

@@ -1,0 +1,26 @@
+# Cloudflare Workers deployment. See server/README.md for setup.
+name = "cybershield-api"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cybershield"
+# Replace with the id printed by `npx wrangler d1 create cybershield`.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Scheduled clean-up of expired cache entries and old rate-limit windows.
+[triggers]
+crons = ["17 3 * * *"]
+
+[vars]
+# Model used for the optional AI message analysis.
+AI_MODEL = "claude-opus-5-5"
+# Requests per install per day for each endpoint group. Raise them as you grow.
+DAILY_LIMIT_DEFAULT = "300"
+DAILY_LIMIT_EXPENSIVE = "20"
+
+# Secrets: set each with `npx wrangler secret put NAME` (never commit them):
+#   SAFE_BROWSING_API_KEY, URLHAUS_AUTH_KEY, VIRUSTOTAL_API_KEY, HIBP_API_KEY,
+#   ANTHROPIC_API_KEY, FCM_SERVICE_ACCOUNT_JSON, ADMIN_TOKEN

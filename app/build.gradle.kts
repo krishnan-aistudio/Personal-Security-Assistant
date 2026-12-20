@@ -1,9 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+/**
+ * Online-protection settings, read from (in order) a Gradle property, an environment variable or
+ * local.properties, so no server address or key is committed. Example local.properties entries:
+ *   cybershield.backendUrl=https://cybershield-api.example.workers.dev
+ *   cybershield.firebase.appId=1:1234567890:android:abc123
+ */
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use(::load)
+}
+
+fun onlineSetting(name: String): String {
+    val envName = name.uppercase().replace('.', '_')
+    val value = (findProperty(name) as String?) ?: System.getenv(envName) ?: localProperties.getProperty(name) ?: ""
+    return value.trim().replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
 android {
@@ -23,6 +42,13 @@ android {
 
         // Billing backend selection. The mock repository is used until Play Console products exist.
         buildConfigField("boolean", "USE_PLAY_BILLING", "false")
+
+        // Optional online protection. Empty values keep the app fully offline for that part.
+        buildConfigField("String", "BACKEND_BASE_URL", "\"${onlineSetting("cybershield.backendUrl")}\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${onlineSetting("cybershield.firebase.appId")}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${onlineSetting("cybershield.firebase.apiKey")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${onlineSetting("cybershield.firebase.projectId")}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${onlineSetting("cybershield.firebase.senderId")}\"")
     }
 
     buildTypes {
@@ -94,6 +120,10 @@ dependencies {
     implementation(libs.mlkit.barcode.scanning)
 
     implementation(libs.billing.ktx)
+
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

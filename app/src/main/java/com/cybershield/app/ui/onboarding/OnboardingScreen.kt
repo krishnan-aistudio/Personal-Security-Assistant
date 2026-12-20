@@ -68,9 +68,9 @@ private val pages = listOf(
     ),
     OnboardingPage(
         "Private by design",
-        "Everything happens on your phone. No account, no login and no uploads.",
+        "Scans happen on your phone. No account and no login. Online checks are optional and off until you turn them on.",
         listOf(
-            Icons.Rounded.CloudOff to "CyberShield never uploads anything you check",
+            Icons.Rounded.CloudOff to "Nothing goes online unless you choose to",
             Icons.Rounded.VisibilityOff to "Messages you check are never saved",
             Icons.Rounded.Lock to "History stores only redacted summaries",
         ),
@@ -79,7 +79,7 @@ private val pages = listOf(
         "Honest about limits",
         "CyberShield uses offline rules to find warning signs. It helps you decide; it cannot guarantee safety.",
         listOf(
-            Icons.Rounded.Info to "Offline checks can't see newly reported threats",
+            Icons.Rounded.Info to "Offline checks can't see new threats; optional online checks help",
             Icons.Rounded.Warning to "\"Low risk\" means no warning signs, not \"safe\"",
             Icons.Rounded.Lock to "A permission is not proof an app is harmful",
         ),

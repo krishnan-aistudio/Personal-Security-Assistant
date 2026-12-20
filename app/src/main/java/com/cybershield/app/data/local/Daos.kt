@@ -36,6 +36,13 @@ interface ScanHistoryDao {
     @Query("SELECT * FROM scan_history WHERE id = :id")
     suspend fun getWithFindings(id: Long): ScanWithFindings?
 
+    @Transaction
+    @Query("SELECT * FROM scan_history ORDER BY scanned_at DESC")
+    suspend fun allWithFindings(): List<ScanWithFindings>
+
+    @Query("SELECT COUNT(*) FROM scan_history WHERE input_hash = :inputHash AND scanned_at = :scannedAt")
+    suspend fun countMatching(inputHash: String, scannedAt: Long): Int
+
     @Query("SELECT * FROM scan_findings WHERE scan_id = :scanId")
     suspend fun findingsFor(scanId: Long): List<ScanFindingEntity>
 

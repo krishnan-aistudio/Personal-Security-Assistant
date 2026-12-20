@@ -17,6 +17,7 @@ import com.cybershield.domain.engine.sms.SmsAnalyzer
 import com.cybershield.domain.engine.url.DefaultUrlAnalyzer
 import com.cybershield.domain.engine.url.DomainBlocklist
 import com.cybershield.domain.engine.url.UrlAnalyzer
+import com.cybershield.domain.online.OnlineUrlEvaluator
 import com.cybershield.domain.repository.ScanHistoryRepository
 import com.cybershield.domain.repository.SecurityRuleRepository
 import com.cybershield.domain.usecase.ScanQrUseCase
@@ -50,6 +51,10 @@ object EngineModule {
     @Provides @Singleton
     fun qrAnalyzer(urlAnalyzer: UrlAnalyzer, scoring: RiskScoringEngine): QrAnalyzer =
         DefaultQrAnalyzer(urlAnalyzer, scoring)
+
+    @Provides @Singleton
+    fun onlineUrlEvaluator(urlAnalyzer: UrlAnalyzer, scoring: RiskScoringEngine): OnlineUrlEvaluator =
+        OnlineUrlEvaluator(urlAnalyzer, scoring)
 
     @Provides @Singleton
     fun permissionAnalyzer(): PermissionAnalyzer = DefaultPermissionAnalyzer()
