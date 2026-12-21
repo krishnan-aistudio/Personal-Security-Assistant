@@ -49,7 +49,7 @@ fun SmsScanScreen(
     CsScreen(title = "Check an SMS", onBack = onBack) {
         item {
             Text(
-                "Long-press the message in your SMS app, copy it, and paste it below. CyberShield never reads your inbox.",
+                "Long-press the message in your SMS app, copy it, and paste it below. To check your whole inbox at once, use Sort my SMS inbox.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

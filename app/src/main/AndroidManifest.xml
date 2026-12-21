@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The only runtime permission CyberShield asks for. Used solely for QR scanning, on request. -->
+    <!-- Runtime permission used solely for QR scanning, on request. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
@@ -18,6 +18,13 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Scam alert notifications (asked for only when the user turns scam alerts on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        SMS inbox sorting (Scan > Sort my SMS inbox). Asked for only when the user opens that screen.
+        Messages are read and checked on the phone, never uploaded or saved. CyberShield cannot receive or send SMS.
+        Note: Google Play restricts READ_SMS to default SMS apps and approved exceptions.
+    -->
+    <uses-permission android:name="android.permission.READ_SMS" />
 
     <!-- Google Play services may merge advertising-ID access; CyberShield never uses it. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />

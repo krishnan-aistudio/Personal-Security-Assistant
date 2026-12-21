@@ -101,7 +101,7 @@ private val policy = listOf(
     ),
     PolicySection(
         "Permissions",
-        "Camera: used only while the QR scanner is open, to read QR codes. Frames are processed in memory by an on-device model and never stored. CyberShield does not request SMS, contacts, location, storage or phone permissions. To show app permissions, it reads the list of apps with a launcher icon using standard Android APIs, without the special \"all packages\" permission. The scam app shield can also see apps that declare SMS, notification, accessibility or device admin access, and APK files you choose to check are read on the phone and deleted from CyberShield's cache straight after.",
+        "Camera: used only while the QR scanner is open, to read QR codes. Frames are processed in memory by an on-device model and never stored. SMS (read only): asked for only if you open Sort my SMS inbox. Received messages are read and checked on the phone by the offline scam rules, kept in memory while the screen is open, and never uploaded, saved or added to scan history. CyberShield cannot receive or send SMS. You can turn this permission off at any time in Android settings. CyberShield does not request contacts, location, storage or phone permissions. To show app permissions, it reads the list of apps with a launcher icon using standard Android APIs, without the special \"all packages\" permission. The scam app shield can also see apps that declare SMS, notification, accessibility or device admin access, and APK files you choose to check are read on the phone and deleted from CyberShield's cache straight after.",
     ),
     PolicySection(
         "Web shield",
