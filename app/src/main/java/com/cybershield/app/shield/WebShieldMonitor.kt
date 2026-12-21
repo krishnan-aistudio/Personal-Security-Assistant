@@ -10,8 +10,16 @@ import javax.inject.Singleton
 
 data class BlockedQuery(val domain: String, val category: BlockCategory, val matchedRule: String, val at: Long)
 
+/** What CyberShield's local VPN is currently doing. */
+enum class ShieldMode { OFF, WEB_SHIELD, FIREWALL }
+
 data class WebShieldStatus(
+    /** True while the VPN is up, in either mode. */
     val running: Boolean = false,
+    val mode: ShieldMode = ShieldMode.OFF,
+    /** App firewall: how many apps are cut off, and how many of their packets were dropped. */
+    val firewallApps: Int = 0,
+    val firewallDropped: Long = 0L,
     val startedAt: Long = 0L,
     val queries: Long = 0L,
     val blocked: Long = 0L,
@@ -31,8 +39,13 @@ class WebShieldMonitor @Inject constructor() {
     private val _status = MutableStateFlow(WebShieldStatus())
     val status: StateFlow<WebShieldStatus> = _status.asStateFlow()
 
-    fun started(now: Long) = _status.update { WebShieldStatus(running = true, startedAt = now, privateDnsBypass = it.privateDnsBypass) }
-    fun stopped(error: String? = null) = _status.update { it.copy(running = false, recentBlocked = emptyList(), error = error) }
+    fun started(now: Long, mode: ShieldMode = ShieldMode.WEB_SHIELD, firewallApps: Int = 0) = _status.update {
+        WebShieldStatus(running = true, mode = mode, firewallApps = firewallApps, startedAt = now, privateDnsBypass = it.privateDnsBypass)
+    }
+    fun stopped(error: String? = null) = _status.update {
+        it.copy(running = false, mode = ShieldMode.OFF, firewallApps = 0, recentBlocked = emptyList(), error = error)
+    }
+    fun dropped(count: Long) = _status.update { it.copy(firewallDropped = it.firewallDropped + count) }
     fun queried() = _status.update { it.copy(queries = it.queries + 1) }
     fun privateDnsBypass(active: Boolean) = _status.update { it.copy(privateDnsBypass = active) }
 

@@ -2,6 +2,7 @@ package com.cybershield.app.ui.scan
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.History
@@ -24,6 +25,7 @@ fun ScanHubScreen(
     onOpenHistory: () -> Unit,
     onOpenApkShield: () -> Unit,
     onOpenWebShield: () -> Unit,
+    onOpenAppFirewall: () -> Unit,
     onOpenOnlineTools: () -> Unit,
 ) {
     CsScreen(title = "Scan") {
@@ -73,6 +75,14 @@ fun ScanHubScreen(
                 subtitle = "Block scam and tracker websites in every app with a local VPN that stays on your phone.",
                 icon = Icons.Rounded.Shield,
                 onClick = onOpenWebShield,
+            )
+        }
+        item {
+            CsListItem(
+                "App firewall",
+                subtitle = "Switch off internet for any app you choose, on Wi-Fi and mobile data.",
+                icon = Icons.Rounded.Block,
+                onClick = onOpenAppFirewall,
             )
         }
         item { SectionHeader("More") }

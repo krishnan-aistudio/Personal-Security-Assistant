@@ -16,6 +16,8 @@ import com.cybershield.app.apkshield.ApkInspector
 import com.cybershield.app.data.prefs.UserPreferencesRepository
 import com.cybershield.app.shield.WebShieldMonitor
 import com.cybershield.app.shield.WebShieldVpnService
+import com.cybershield.domain.engine.firewall.AppFirewall
+import com.cybershield.domain.engine.firewall.TunnelPlan
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.cybershield.app.data.online.AlertNotifier
@@ -84,10 +86,11 @@ class MainActivity : ComponentActivity() {
         else -> null
     }
 
-    /** Brings the web shield back after the app was closed or updated, if the user had it on. */
+    /** Brings the web shield or app firewall back after the app was closed or updated, if the user had it on. */
     private fun restoreWebShield() {
         lifecycleScope.launch {
-            val wanted = preferences.current().webShieldWanted
+            val prefs = preferences.current()
+            val wanted = AppFirewall.plan(prefs.webShieldWanted, prefs.firewallEnabled, prefs.firewallBlockedApps, packageName) != TunnelPlan.Off
             if (wanted && !monitor.status.value.running && VpnService.prepare(this@MainActivity) == null) {
                 WebShieldVpnService.start(this@MainActivity)
             }
