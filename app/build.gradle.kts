@@ -25,6 +25,22 @@ fun onlineSetting(name: String): String {
     return value.trim().replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
+/**
+ * Release signing, read the same way (Gradle property, environment variable, then local.properties):
+ *   cybershield.signing.storeFile=/path/to/cybershield-release.jks   (env CYBERSHIELD_SIGNING_STOREFILE)
+ *   cybershield.signing.storePassword=...                           (env CYBERSHIELD_SIGNING_STOREPASSWORD)
+ *   cybershield.signing.keyAlias=cybershield                        (env CYBERSHIELD_SIGNING_KEYALIAS)
+ *   cybershield.signing.keyPassword=...                             (env CYBERSHIELD_SIGNING_KEYPASSWORD)
+ * When no keystore is configured the release APK is built unsigned, as before.
+ */
+fun signingSetting(name: String): String? {
+    val envName = name.uppercase().replace('.', '_')
+    return ((findProperty(name) as String?) ?: System.getenv(envName) ?: localProperties.getProperty(name))
+        ?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+val releaseStoreFile = signingSetting("cybershield.signing.storeFile")?.let { file(it) }?.takeIf { it.isFile }
+
 android {
     namespace = "com.cybershield.app"
     compileSdk {
@@ -51,8 +67,23 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${onlineSetting("cybershield.firebase.senderId")}\"")
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = signingSetting("cybershield.signing.storePassword")
+                keyAlias = signingSetting("cybershield.signing.keyAlias") ?: "cybershield"
+                keyPassword = signingSetting("cybershield.signing.keyPassword")
+                    ?: signingSetting("cybershield.signing.storePassword")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -94,8 +94,52 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Build release APK (unsigned, minified)
-        run: ./gradlew :app:assembleRelease --stacktrace
+      # Release signing. Set these repository secrets to get a signed release APK and AAB:
+      #   CYBERSHIELD_KEYSTORE_BASE64  the keystore file, base64-encoded
+      #   CYBERSHIELD_KEYSTORE_PASSWORD
+      #   CYBERSHIELD_KEY_ALIAS        (optional, default "cybershield")
+      #   CYBERSHIELD_KEY_PASSWORD     (optional, defaults to the keystore password)
+      # Without them (and on pull requests from forks) the release build stays unsigned.
+      - name: Set up release keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CYBERSHIELD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No CYBERSHIELD_KEYSTORE_BASE64 secret: the release build will be unsigned."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/cybershield-release.jks"
+          echo "CYBERSHIELD_SIGNING_STOREFILE=$RUNNER_TEMP/cybershield-release.jks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK and AAB (minified)
+        env:
+          CYBERSHIELD_SIGNING_STOREPASSWORD: ${{ secrets.CYBERSHIELD_KEYSTORE_PASSWORD }}
+          CYBERSHIELD_SIGNING_KEYALIAS: ${{ secrets.CYBERSHIELD_KEY_ALIAS }}
+          CYBERSHIELD_SIGNING_KEYPASSWORD: ${{ secrets.CYBERSHIELD_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+
+      - name: Verify release signature
+        if: steps.keystore.outputs.signed == 'true'
+        run: |
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/*.apk
+
+      - name: Remove release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cybershield-release.jks"
+
+      - name: Upload signed release APK and AAB
+        if: steps.keystore.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberShield-release-signed
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          retention-days: 30
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

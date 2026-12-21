@@ -88,7 +88,7 @@ Command line:
 ./gradlew :domain:test                # security engine tests (pure JVM)
 ./gradlew :app:testDebugUnitTest      # Room, privacy and platform tests (Robolectric)
 ./gradlew :app:connectedDebugAndroidTest  # Compose UI tests on a device/emulator
-./gradlew :app:assembleRelease        # minified release (sign with your own keystore)
+./gradlew :app:assembleRelease        # minified release (signed when a release keystore is configured)
 ```
 
 ## Continuous integration
@@ -106,7 +106,29 @@ Command line:
 
 - **Blocklist:** `app/src/main/assets/blocklist/domains.txt` ships with test entries only. Populate it at build time from a threat feed you are licensed to redistribute.
 - **Billing:** create subscription products in Play Console, add a `PlayBillingSubscriptionRepository` implementing `SubscriptionRepository` (Play Billing is already a dependency), and switch the binding in `di/BillingModule.kt` (or use the `USE_PLAY_BILLING` build flag). No engine or screen changes are needed.
-- **Signing:** configure a release signing config; keystores are git-ignored.
+- **Signing:** the release build is signed when a keystore is configured (see *Release signing* below); keystores are git-ignored.
 - **Online services:** Google Safe Browsing and the free VirusTotal API are licensed for non-commercial use; a paid app should switch to Google Web Risk and VirusTotal premium. HIBP e-mail search needs a paid key.
 - **Server abuse protection:** requests are rate-limited per random install ID; consider adding Play Integrity checks before a large launch, and verify Premium purchases on the server once Play Billing is live.
 - **Privacy policy:** the in-app policy reflects the current behaviour; publish the same text on your Play listing and add a contact address.
+
+## Release signing
+
+The release build signs itself when a keystore is configured, through Gradle properties, environment variables or `local.properties`:
+
+```properties
+cybershield.signing.storeFile=/path/to/cybershield-release.jks
+cybershield.signing.storePassword=...
+cybershield.signing.keyAlias=cybershield      # optional, default "cybershield"
+cybershield.signing.keyPassword=...           # optional, defaults to the store password
+```
+
+In CI, add these repository secrets (Settings > Secrets and variables > Actions) and every push to `main` uploads a signed release APK and AAB as the `CyberShield-release-signed` artifact:
+
+| Secret | Value |
+| --- | --- |
+| `CYBERSHIELD_KEYSTORE_BASE64` | the keystore file, base64-encoded (`base64 -w0 cybershield-release.jks`) |
+| `CYBERSHIELD_KEYSTORE_PASSWORD` | the keystore password |
+| `CYBERSHIELD_KEY_ALIAS` | optional, default `cybershield` |
+| `CYBERSHIELD_KEY_PASSWORD` | optional, defaults to the keystore password |
+
+Keep a backup of the keystore and its password. Android only installs an update signed with the same key, so a lost key means users have to uninstall and reinstall.
