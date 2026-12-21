@@ -54,6 +54,9 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Optional repository variable: the deployed server URL, built into the APK.
+      CYBERSHIELD_BACKENDURL: ${{ vars.CYBERSHIELD_BACKEND_URL }}
 
     steps:
       # This repository uses SHA-256 object IDs, which actions/checkout cannot fetch yet,
