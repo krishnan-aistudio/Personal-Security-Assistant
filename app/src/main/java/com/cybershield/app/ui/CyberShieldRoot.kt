@@ -30,6 +30,8 @@ import com.cybershield.app.ui.about.PrivacyPolicyScreen
 import com.cybershield.app.ui.apkshield.ApkShieldScreen
 import com.cybershield.app.ui.navigation.ApkShieldRoute
 import com.cybershield.app.ui.navigation.WebShieldRoute
+import com.cybershield.app.ui.navigation.AppFirewallRoute
+import com.cybershield.app.ui.firewall.AppFirewallScreen
 import com.cybershield.app.ui.webshield.WebShieldScreen
 import com.cybershield.app.ui.history.HistoryScreen
 import com.cybershield.app.ui.home.HomeScreen
@@ -179,6 +181,7 @@ private fun CyberShieldNavHost(
                 onOpenHistory = { navController.navigate(HistoryRoute) },
                 onOpenApkShield = { navController.navigate(ApkShieldRoute) },
                 onOpenWebShield = { navController.navigate(WebShieldRoute) },
+                onOpenAppFirewall = { navController.navigate(AppFirewallRoute) },
                 onOpenOnlineTools = { navController.navigate(OnlineToolsRoute) },
             )
         }
@@ -269,6 +272,7 @@ private fun CyberShieldNavHost(
         composable<PrivacyPolicyRoute> { PrivacyPolicyScreen(onBack = back) }
         composable<ApkShieldRoute> { ApkShieldScreen(onBack = back) }
         composable<WebShieldRoute> { WebShieldScreen(onBack = back) }
+        composable<AppFirewallRoute> { AppFirewallScreen(onBack = back) }
 
         val premium: () -> Unit = { navController.navigate(PremiumRoute) }
         composable<OnlineSettingsRoute> { OnlineSettingsScreen(onBack = back, onOpenPremium = premium) }

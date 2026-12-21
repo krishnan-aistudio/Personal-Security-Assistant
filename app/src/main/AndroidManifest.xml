@@ -112,7 +112,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Web shield: on-device DNS firewall. Only Android can bind to it (BIND_VPN_SERVICE). -->
+        <!--
+            Web shield (on-device DNS firewall) and app firewall (drops all traffic from apps the user blocked).
+            Only Android can bind to it (BIND_VPN_SERVICE).
+        -->
         <service
             android:name=".shield.WebShieldVpnService"
             android:exported="true"

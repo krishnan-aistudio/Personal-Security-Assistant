@@ -36,6 +36,7 @@ import kotlin.reflect.KClass
 @Serializable data object PrivacyPolicyRoute
 @Serializable data object ApkShieldRoute
 @Serializable data object WebShieldRoute
+@Serializable data object AppFirewallRoute
 @Serializable data object OnlineSettingsRoute
 @Serializable data object OnlineToolsRoute
 @Serializable data object PasswordCheckRoute
