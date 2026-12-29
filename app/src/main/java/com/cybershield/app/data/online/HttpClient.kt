@@ -69,6 +69,39 @@ class HttpClient @Inject constructor(
         }
     }
 
+    /** GET returning raw bytes, for binary APIs such as DNS-over-HTTPS. Returns null for non-200 answers. */
+    suspend fun getBytes(
+        url: String,
+        accept: String,
+        timeoutMillis: Int = 6_000,
+        maxBytes: Int = 64 * 1024,
+    ): ByteArray? = withContext(io) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = timeoutMillis
+            readTimeout = timeoutMillis
+            useCaches = false
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", accept)
+        }
+        try {
+            if (connection.responseCode != 200) return@withContext null
+            connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (out.size() < maxBytes) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     companion object {
         const val USER_AGENT = "CyberShield/1.0 (Android)"
     }

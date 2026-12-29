@@ -19,6 +19,13 @@ enum class OnlineFeature(
         "Your CyberShield server, Google Safe Browsing, abuse.ch",
         needsServer = true,
     ),
+    FREE_THREAT_LISTS(
+        "Free phishing and malware lists",
+        "Checks links against public phishing lists (OpenPhish, Phishunt) and the Quad9 and Cloudflare security DNS services. Works without a CyberShield server or API keys.",
+        "The phishing lists are downloaded to your phone and matched there, so links are not sent. For the DNS check, only the website's domain name is sent.",
+        "OpenPhish and Phishunt (list downloads), Quad9 and Cloudflare DNS",
+        needsServer = false,
+    ),
     LINK_EXPANSION(
         "Link expansion",
         "Follows short links and redirects to show where a link really goes, without opening the page.",
@@ -120,7 +127,7 @@ data class ServerCapabilities(
         OnlineFeature.SCAM_ALERTS -> scamAlerts
         OnlineFeature.AI_ANALYSIS -> aiAnalysis
         OnlineFeature.CLOUD_BACKUP -> cloudBackup
-        OnlineFeature.LINK_EXPANSION, OnlineFeature.DOMAIN_AGE, OnlineFeature.PASSWORD_BREACH, OnlineFeature.WIFI_CHECK -> true
+        OnlineFeature.FREE_THREAT_LISTS, OnlineFeature.LINK_EXPANSION, OnlineFeature.DOMAIN_AGE, OnlineFeature.PASSWORD_BREACH, OnlineFeature.WIFI_CHECK -> true
     }
 
     companion object {
