@@ -105,6 +105,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Block / Allow buttons on "block this tracker?" notifications. Only CyberShield's own intents reach it. -->
+        <receiver
+            android:name=".shield.TrackerDecisionReceiver"
+            android:exported="false" />
+
         <!--
             Web shield (on-device DNS firewall) and app firewall (drops all traffic from apps the user blocked).
             Only Android can bind to it (BIND_VPN_SERVICE).

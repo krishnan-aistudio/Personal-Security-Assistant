@@ -95,11 +95,23 @@ class DnsFirewallTest {
         trackerList = InMemoryDomainBlocklist(listOf("doubleclick.net", "tracker.example")),
     )
 
-    @Test fun `blocks scams and trackers including subdomains`() {
+    @Test fun `blocks scams at once and asks about trackers by default`() {
         assertEquals(DnsVerdict.Block(BlockCategory.SCAM, "evil-phish.example"), filter.check("login.evil-phish.example"))
-        assertEquals(DnsVerdict.Block(BlockCategory.TRACKER, "doubleclick.net"), filter.check("ad.doubleclick.net."))
+        assertEquals(DnsVerdict.Ask(BlockCategory.TRACKER, "doubleclick.net"), filter.check("ad.doubleclick.net."))
         assertEquals(DnsVerdict.Allow, filter.check("example.com"))
         assertEquals(DnsVerdict.Allow, filter.check("connectivitycheck.gstatic.com"))
+    }
+
+    @Test fun `trackers are blocked at once when asking is off`() {
+        filter.update(DnsFilterSettings(askBeforeBlockingTrackers = false))
+        assertEquals(DnsVerdict.Block(BlockCategory.TRACKER, "doubleclick.net"), filter.check("ad.doubleclick.net"))
+    }
+
+    @Test fun `a tracker the user chose to block is blocked, and can be allowed again`() {
+        filter.update(DnsFilterSettings(blockedDomains = setOf("doubleclick.net")))
+        assertEquals(DnsVerdict.Block(BlockCategory.CUSTOM, "doubleclick.net"), filter.check("ad.doubleclick.net"))
+        filter.update(DnsFilterSettings(allowedDomains = setOf("doubleclick.net")))
+        assertEquals(DnsVerdict.Allow, filter.check("ad.doubleclick.net"))
     }
 
     @Test fun `user settings switch categories and allowlist wins`() {
@@ -109,7 +121,7 @@ class DnsFirewallTest {
 
         filter.update(DnsFilterSettings(allowedDomains = setOf("doubleclick.net")))
         assertEquals(DnsVerdict.Allow, filter.check("ad.doubleclick.net"))
-        assertNotNull((filter.check("tracker.example") as? DnsVerdict.Block))
+        assertNotNull((filter.check("tracker.example") as? DnsVerdict.Ask))
     }
 
     @Test fun `normalizes typed domains`() {

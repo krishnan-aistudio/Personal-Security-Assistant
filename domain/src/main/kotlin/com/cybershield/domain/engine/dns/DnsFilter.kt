@@ -13,6 +13,12 @@ enum class BlockCategory(val label: String) {
 sealed interface DnsVerdict {
     data object Allow : DnsVerdict
     data class Block(val category: BlockCategory, val matchedRule: String) : DnsVerdict
+
+    /**
+     * A tracker or ad the user hasn't decided on yet. It is let through this time, and the user is
+     * asked whether to block [matchedRule] from now on.
+     */
+    data class Ask(val category: BlockCategory, val matchedRule: String) : DnsVerdict
 }
 
 /** What the user switched on. Allowed domains always win. */
@@ -21,11 +27,16 @@ data class DnsFilterSettings(
     val blockTrackers: Boolean = true,
     val allowedDomains: Set<String> = emptySet(),
     val blockedDomains: Set<String> = emptySet(),
+    /** When on, new tracker and ad domains are let through until the user chooses to block or allow them. */
+    val askBeforeBlockingTrackers: Boolean = true,
 )
 
 /**
  * Decides whether a DNS name should resolve. Pure and offline: it only consults lists bundled with
  * the app and the user's own allow and block lists. Subdomains of a listed domain match too.
+ *
+ * Order: the user's allow list, then the user's block list, then known scams (always blocked at
+ * once), then trackers and ads (blocked at once, or [DnsVerdict.Ask] when the user wants to choose).
  */
 class DnsFilter(
     private val scamList: DomainBlocklist,
@@ -48,7 +59,11 @@ class DnsFilter(
         val s = settings
         custom.match(host)?.let { return DnsVerdict.Block(BlockCategory.CUSTOM, it) }
         if (s.blockScams) scamList.match(host)?.let { return DnsVerdict.Block(BlockCategory.SCAM, it) }
-        if (s.blockTrackers) trackerList.match(host)?.let { return DnsVerdict.Block(BlockCategory.TRACKER, it) }
+        if (s.blockTrackers) {
+            trackerList.match(host)?.let { rule ->
+                return if (s.askBeforeBlockingTrackers) DnsVerdict.Ask(BlockCategory.TRACKER, rule) else DnsVerdict.Block(BlockCategory.TRACKER, rule)
+            }
+        }
         return DnsVerdict.Allow
     }
 

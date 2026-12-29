@@ -23,6 +23,8 @@ import javax.inject.Inject
 import com.cybershield.app.data.online.AlertNotifier
 import com.cybershield.app.ui.CyberShieldRoot
 import com.cybershield.app.ui.navigation.ScamAlertsRoute
+import com.cybershield.app.ui.navigation.WebShieldRoute
+import com.cybershield.app.shield.TrackerPromptNotifier
 import com.cybershield.app.ui.MainViewModel
 import com.cybershield.app.ui.theme.CyberShieldTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
         }
         if (!text.isNullOrBlank()) viewModel.onSharedText(text)
         if (intent?.getBooleanExtra(AlertNotifier.EXTRA_OPEN_ALERTS, false) == true) viewModel.openRoute(ScamAlertsRoute)
+        if (intent?.getBooleanExtra(TrackerPromptNotifier.EXTRA_OPEN_WEB_SHIELD, false) == true) viewModel.openRoute(WebShieldRoute)
     }
 
     /** An .apk opened ("Open with CyberShield") or shared from another app, e.g. a WhatsApp attachment. */

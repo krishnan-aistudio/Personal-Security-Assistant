@@ -1,6 +1,8 @@
 package com.cybershield.app.ui.webshield
 
+import android.Manifest
 import android.app.Activity
+import android.os.Build
 import android.net.VpnService
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -39,9 +42,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cybershield.app.shield.BlockedQuery
+import com.cybershield.app.shield.LookupEvent
+import com.cybershield.app.shield.LookupOutcome
+import com.cybershield.app.shield.PendingTracker
 import com.cybershield.app.shield.ShieldMode
 import com.cybershield.app.ui.components.CsCard
 import com.cybershield.app.ui.components.CsHeroCard
@@ -68,7 +75,12 @@ fun WebShieldScreen(
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) viewModel.turnOn()
     }
+    // Tracker questions arrive as notifications, so ask for that permission when the shield is turned on.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val turnOn = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && viewModel.wantsNotifications()) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val prepare = VpnService.prepare(context)
         if (prepare == null) viewModel.turnOn() else consent.launch(prepare)
     }
@@ -76,6 +88,7 @@ fun WebShieldScreen(
     val paused = state.wanted && status.mode == ShieldMode.FIREWALL
     var newDomain by rememberSaveable { mutableStateOf("") }
     var domainError by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAllLookups by rememberSaveable { mutableStateOf(false) }
 
     CsScreen(title = "Web shield", onBack = onBack) {
         item {
@@ -148,20 +161,86 @@ fun WebShieldScreen(
                 viewModel::setBlockTrackers,
             )
         }
+        if (state.blockTrackers) {
+            item {
+                ToggleRow(
+                    "Ask before blocking trackers",
+                    if (state.askTrackers) {
+                        "New trackers are let through and you're asked, with a notification, whether to block them. Scam sites are always blocked at once."
+                    } else {
+                        "Trackers and ads are blocked straight away. You can still allow any of them below."
+                    },
+                    state.askTrackers,
+                    viewModel::setAskTrackers,
+                )
+            }
+        }
+
+        if (active && status.pendingTrackers.isNotEmpty()) {
+            item { SectionHeader("Block these trackers?") }
+            item {
+                Text(
+                    "These were let through while you decide. Your choice covers the whole domain and is remembered.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(status.pendingTrackers.take(30), key = { "pending-" + it.matchedRule }) { pending ->
+                PendingRow(
+                    pending,
+                    onBlock = { viewModel.decide(pending.matchedRule, block = true) },
+                    onAllow = { viewModel.decide(pending.matchedRule, block = false) },
+                )
+            }
+        }
 
         if (active) {
-            item { SectionHeader("Recently blocked") }
-            if (status.recentBlocked.isEmpty()) {
+            item { SectionHeader("Live lookups") }
+            if (status.recentLookups.isEmpty()) {
+                item { Hint("Lookups appear here as apps connect to websites.") }
+            } else {
+                val shown = if (showAllLookups) status.recentLookups else status.recentLookups.take(LIVE_PREVIEW)
+                items(shown) { LookupRow(it) }
+                if (status.recentLookups.size > LIVE_PREVIEW) {
+                    item {
+                        TextButton(onClick = { showAllLookups = !showAllLookups }) {
+                            Text(if (showAllLookups) "Show fewer" else "Show the last ${status.recentLookups.size} lookups")
+                        }
+                    }
+                }
+            }
+
+            if (status.blockedByApp.isNotEmpty()) {
+                item { SectionHeader("Blocked by app") }
                 item {
-                    Text(
-                        "Nothing blocked yet. Blocked sites appear here while the shield is on, and are forgotten when it stops.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    CsCard(contentPadding = Spacing.md) {
+                        status.blockedByApp.entries.sortedByDescending { it.value }.forEach { (app, count) ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(app, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("$count blocked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("Blocked sites") }
+            if (status.recentBlocked.isEmpty()) {
+                item { Hint("Nothing blocked yet. Blocked sites appear here while the shield is on, and are forgotten when it stops.") }
+            } else {
+                item {
+                    Hint(
+                        "${status.blocked} blocked lookups from ${status.recentBlocked.size} ${if (status.recentBlocked.size == 1) "site" else "sites"}. " +
+                            "Apps often ask for the same site many times, so each site is listed once with how often it was blocked.",
                     )
                 }
-            } else {
-                items(status.recentBlocked.take(30), key = { "recent-" + it.domain }) { blocked ->
-                    BlockedRow(blocked, onAllow = { viewModel.allow(blocked.matchedRule) })
+                items(status.recentBlocked, key = { "recent-" + it.domain }) { blocked ->
+                    val allowedNow = blocked.matchedRule in state.allowed
+                    BlockedRow(
+                        blocked,
+                        allowedNow = allowedNow,
+                        onToggle = { if (allowedNow) viewModel.blockAgain(blocked.matchedRule) else viewModel.allow(blocked.matchedRule) },
+                    )
                 }
             }
         }
@@ -183,12 +262,20 @@ fun WebShieldScreen(
             )
         }
         items(state.blocked, key = { "blocked-$it" }) { domain ->
-            DomainRow(domain, "Blocked by you", onRemove = { viewModel.removeBlocked(domain) })
+            DomainRow(
+                domain, "Blocked by you",
+                actionLabel = "Allow", onAction = { viewModel.allow(domain) },
+                onRemove = { viewModel.removeBlocked(domain) },
+            )
         }
         if (state.allowed.isNotEmpty()) {
             item { SectionHeader("Always allowed") }
             items(state.allowed, key = { "allowed-$it" }) { domain ->
-                DomainRow(domain, "Never blocked", onRemove = { viewModel.removeAllowed(domain) })
+                DomainRow(
+                    domain, "Never blocked",
+                    actionLabel = "Block", onAction = { viewModel.blockAgain(domain) },
+                    onRemove = { viewModel.removeAllowed(domain) },
+                )
             }
         }
 
@@ -218,7 +305,7 @@ fun WebShieldScreen(
         }
         item {
             InfoBanner(
-                "Nothing about the sites you visit is saved or uploaded. The recent list lives in memory and clears when the shield stops.",
+                "Nothing about the sites you visit is saved or uploaded. The recent and pending lists, including which app used each site, live in memory and clear when the shield stops. Only your block and allow choices are saved.",
                 icon = Icons.Rounded.CloudOff,
             )
         }
@@ -248,31 +335,96 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
 }
 
 @Composable
-private fun BlockedRow(blocked: BlockedQuery, onAllow: () -> Unit) {
+private fun BlockedRow(blocked: BlockedQuery, allowedNow: Boolean, onToggle: () -> Unit) {
     CsCard(contentPadding = Spacing.md) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(blocked.domain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    blocked.category.label,
+                    if (allowedNow) "Allowed by you" else blocked.category.label,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (blocked.category == BlockCategory.SCAM) CsTheme.colors.riskVeryHigh else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (blocked.category == BlockCategory.SCAM && !allowedNow) CsTheme.colors.riskVeryHigh else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                AppLine(listOfNotNull(blocked.app))
             }
-            if (blocked.category != BlockCategory.CUSTOM) TextButton(onClick = onAllow) { Text("Allow") }
+            if (blocked.count > 1) {
+                Text("×${blocked.count}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onToggle) { Text(if (allowedNow) "Block again" else "Allow") }
         }
     }
 }
 
 @Composable
-private fun DomainRow(domain: String, subtitle: String, onRemove: () -> Unit) {
+private fun PendingRow(pending: PendingTracker, onBlock: () -> Unit, onAllow: () -> Unit) {
+    CsCard(contentPadding = Spacing.md) {
+        Text(pending.matchedRule, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            "Tracker or ad · let through ${pending.hits} ${if (pending.hits == 1) "time" else "times"}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AppLine(pending.apps)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onAllow) { Text("Allow") }
+            TextButton(onClick = onBlock) { Text("Block") }
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** One line of the live feed: the site, the app that asked, and what the shield did. */
+@Composable
+private fun LookupRow(event: LookupEvent) {
+    val (label, color) = when (event.outcome) {
+        LookupOutcome.BLOCKED -> "Blocked" to CsTheme.colors.riskHigh
+        LookupOutcome.ASKED -> "Let through, asking" to CsTheme.colors.riskMedium
+        LookupOutcome.ALLOWED -> "Allowed" to CsTheme.colors.riskLow
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(event.domain, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.app ?: "App unknown",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+    }
+}
+
+/** "Used by Chrome, YouTube", or a note when Android didn't say which app it was. */
+@Composable
+private fun AppLine(apps: List<String>) {
+    Text(
+        if (apps.isEmpty()) "App unknown" else "Used by ${apps.take(3).joinToString()}" + if (apps.size > 3) " and ${apps.size - 3} more" else "",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun DomainRow(domain: String, subtitle: String, actionLabel: String, onAction: () -> Unit, onRemove: () -> Unit) {
     CsCard(contentPadding = Spacing.md) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(domain, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, contentDescription = "Remove $domain") }
+            TextButton(onClick = onAction) { Text(actionLabel) }
+            IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, contentDescription = "Forget $domain") }
         }
     }
 }
+
+private const val LIVE_PREVIEW = 15
