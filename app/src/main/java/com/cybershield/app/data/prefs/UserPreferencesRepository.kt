@@ -33,6 +33,8 @@ data class UserPreferences(
     val webShieldBlockTrackers: Boolean = true,
     val webShieldAllowed: Set<String> = emptySet(),
     val webShieldBlocked: Set<String> = emptySet(),
+    /** Ask before blocking a tracker or ad domain the user hasn't decided on yet. */
+    val webShieldAskTrackers: Boolean = true,
     /** App firewall: package names whose internet access is cut off while [firewallEnabled] is on. */
     val firewallEnabled: Boolean = false,
     val firewallBlockedApps: Set<String> = emptySet(),
@@ -58,6 +60,7 @@ class UserPreferencesRepository @Inject constructor(
                 webShieldBlockTrackers = prefs[Keys.SHIELD_TRACKERS] ?: true,
                 webShieldAllowed = prefs[Keys.SHIELD_ALLOWED] ?: emptySet(),
                 webShieldBlocked = prefs[Keys.SHIELD_BLOCKED] ?: emptySet(),
+                webShieldAskTrackers = prefs[Keys.SHIELD_ASK_TRACKERS] ?: true,
                 firewallEnabled = prefs[Keys.FIREWALL_ENABLED] ?: false,
                 firewallBlockedApps = prefs[Keys.FIREWALL_BLOCKED] ?: emptySet(),
             )
@@ -86,6 +89,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setWebShieldWanted(wanted: Boolean) = dataStore.edit { it[Keys.SHIELD_WANTED] = wanted }
     suspend fun setWebShieldBlockScams(enabled: Boolean) = dataStore.edit { it[Keys.SHIELD_SCAMS] = enabled }
     suspend fun setWebShieldBlockTrackers(enabled: Boolean) = dataStore.edit { it[Keys.SHIELD_TRACKERS] = enabled }
+    suspend fun setWebShieldAskTrackers(enabled: Boolean) = dataStore.edit { it[Keys.SHIELD_ASK_TRACKERS] = enabled }
 
     /** Moves [domain] to the allow list (removing it from the block list), or removes it when [allowed] is false. */
     suspend fun setWebShieldAllowed(domain: String, allowed: Boolean) = dataStore.edit {
@@ -129,6 +133,7 @@ class UserPreferencesRepository @Inject constructor(
         val SHIELD_TRACKERS = booleanPreferencesKey("web_shield_block_trackers")
         val SHIELD_ALLOWED = stringSetPreferencesKey("web_shield_allowed")
         val SHIELD_BLOCKED = stringSetPreferencesKey("web_shield_blocked")
+        val SHIELD_ASK_TRACKERS = booleanPreferencesKey("web_shield_ask_trackers")
         val FIREWALL_ENABLED = booleanPreferencesKey("firewall_enabled")
         val FIREWALL_BLOCKED = stringSetPreferencesKey("firewall_blocked_apps")
     }

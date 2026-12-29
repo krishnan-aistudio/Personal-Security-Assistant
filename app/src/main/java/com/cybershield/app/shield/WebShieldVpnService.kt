@@ -40,8 +40,9 @@ import javax.inject.Inject
  * CyberShield's local VPN. It does one of two jobs, because Android lets an app run only one VPN at a time:
  *
  * - Web shield: an on-device DNS firewall. The VPN routes exactly one private address, the shield's own DNS
- *   server, into the app. Apps send their DNS lookups there; CyberShield answers "no such domain" for scam,
- *   tracker and user-blocked names and forwards the rest to the phone's normal resolver. All other traffic
+ *   server, into the app. Apps send their DNS lookups there; CyberShield answers "no such domain" for scam
+ *   and user-blocked names (and trackers, unless the user wants to be asked first) and forwards the rest to
+ *   the phone's normal resolver. Each lookup is matched to the app that made it. All other traffic
  *   keeps flowing over Wi-Fi or mobile data untouched.
  * - App firewall: only the apps the user blocked are put inside the VPN, with every IPv4 and IPv6 route.
  *   Their packets arrive here and are dropped, so they have no internet at all. Every other app doesn't
@@ -56,6 +57,8 @@ class WebShieldVpnService : VpnService() {
     @Inject lateinit var filter: DnsFilter
     @Inject lateinit var monitor: WebShieldMonitor
     @Inject lateinit var preferences: UserPreferencesRepository
+    @Inject lateinit var prompts: TrackerPromptNotifier
+    private val apps by lazy { LookupAppResolver(this) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,7 +94,15 @@ class WebShieldVpnService : VpnService() {
         planner = scope.launch {
             launch {
                 preferences.preferences
-                    .map { DnsFilterSettings(it.webShieldBlockScams, it.webShieldBlockTrackers, it.webShieldAllowed, it.webShieldBlocked) }
+                    .map {
+                        DnsFilterSettings(
+                            blockScams = it.webShieldBlockScams,
+                            blockTrackers = it.webShieldBlockTrackers,
+                            allowedDomains = it.webShieldAllowed,
+                            blockedDomains = it.webShieldBlocked,
+                            askBeforeBlockingTrackers = it.webShieldAskTrackers,
+                        )
+                    }
                     .distinctUntilChanged()
                     .collect { filter.update(it) }
             }
@@ -256,19 +267,31 @@ class WebShieldVpnService : VpnService() {
         if (datagram.destinationPort != DNS_PORT) return@readPackets
         val question = DnsMessage.parseQuery(datagram.payload) ?: return@readPackets
 
+        val forward = {
+            scope.launch(lookups) {
+                val answer = dns.resolve(datagram.payload)?.let(::fitToMtu)
+                    ?: DnsMessage.serverFailure(datagram.payload)
+                    ?: return@launch
+                write(output, Ipv4Udp.buildReply(datagram, answer))
+            }
+        }
         when (val verdict = filter.check(question.name)) {
             is DnsVerdict.Block -> {
-                monitor.blocked(BlockedQuery(question.name, verdict.category, verdict.matchedRule, System.currentTimeMillis()))
+                // Work out the app while its socket is still open, then answer straight away.
+                val app = apps.appFor(datagram)
                 DnsMessage.blockedResponse(datagram.payload)?.let { write(output, Ipv4Udp.buildReply(datagram, it)) }
+                monitor.blocked(BlockedQuery(question.name, verdict.category, verdict.matchedRule, System.currentTimeMillis(), app))
+            }
+            is DnsVerdict.Ask -> {
+                // Let it through this time and ask the user whether to block it from now on.
+                val app = apps.appFor(datagram)
+                forward()
+                val (pending, isNew) = monitor.asked(verdict.matchedRule, question.name, app, System.currentTimeMillis())
+                if (isNew) prompts.ask(pending)
             }
             DnsVerdict.Allow -> {
                 monitor.queried()
-                scope.launch(lookups) {
-                    val answer = dns.resolve(datagram.payload)?.let(::fitToMtu)
-                        ?: DnsMessage.serverFailure(datagram.payload)
-                        ?: return@launch
-                    write(output, Ipv4Udp.buildReply(datagram, answer))
-                }
+                forward()
             }
         }
     }

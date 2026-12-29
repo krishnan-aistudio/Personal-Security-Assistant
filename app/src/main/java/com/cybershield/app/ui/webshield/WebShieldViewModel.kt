@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cybershield.app.data.prefs.UserPreferencesRepository
 import com.cybershield.app.shield.AssetTrackerBlocklist
+import com.cybershield.app.shield.TrackerPromptNotifier
 import com.cybershield.app.shield.WebShieldMonitor
 import com.cybershield.app.shield.WebShieldStatus
 import com.cybershield.app.shield.WebShieldVpnService
@@ -28,6 +29,7 @@ data class WebShieldUiState(
     val wanted: Boolean = false,
     val blockScams: Boolean = true,
     val blockTrackers: Boolean = true,
+    val askTrackers: Boolean = true,
     val allowed: List<String> = emptyList(),
     val blocked: List<String> = emptyList(),
     val trackerRules: Int = 0,
@@ -37,7 +39,8 @@ data class WebShieldUiState(
 @HiltViewModel
 class WebShieldViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    monitor: WebShieldMonitor,
+    private val monitor: WebShieldMonitor,
+    private val prompts: TrackerPromptNotifier,
     private val preferences: UserPreferencesRepository,
     private val trackers: AssetTrackerBlocklist,
     private val scams: DomainBlocklist,
@@ -51,6 +54,7 @@ class WebShieldViewModel @Inject constructor(
             wanted = prefs.webShieldWanted,
             blockScams = prefs.webShieldBlockScams,
             blockTrackers = prefs.webShieldBlockTrackers,
+            askTrackers = prefs.webShieldAskTrackers,
             allowed = prefs.webShieldAllowed.sorted(),
             blocked = prefs.webShieldBlocked.sorted(),
             trackerRules = counts.first,
@@ -75,7 +79,23 @@ class WebShieldViewModel @Inject constructor(
 
     fun setBlockScams(enabled: Boolean) = viewModelScope.launch { preferences.setWebShieldBlockScams(enabled) }
     fun setBlockTrackers(enabled: Boolean) = viewModelScope.launch { preferences.setWebShieldBlockTrackers(enabled) }
-    fun allow(domain: String) = viewModelScope.launch { preferences.setWebShieldAllowed(domain, true) }
+    fun setAskTrackers(enabled: Boolean) = viewModelScope.launch { preferences.setWebShieldAskTrackers(enabled) }
+
+    /** Whether the user should be asked for notification permission so tracker questions can reach them. */
+    fun wantsNotifications(): Boolean = state.value.blockTrackers && state.value.askTrackers && !prompts.canNotify()
+
+    /** Allows [domain] (and its subdomains) from now on. Undo with [blockAgain]. */
+    fun allow(domain: String) = decide(domain, block = false)
+
+    /** Blocks [domain] (and its subdomains) from now on. Undo with [allow]. */
+    fun blockAgain(domain: String) = decide(domain, block = true)
+
+    /** Answers a "block this tracker?" question, here or from its notification. */
+    fun decide(domain: String, block: Boolean) = viewModelScope.launch {
+        if (block) preferences.setWebShieldBlocked(domain, true) else preferences.setWebShieldAllowed(domain, true)
+        monitor.decided(domain)
+        prompts.dismiss(domain)
+    }
     fun removeAllowed(domain: String) = viewModelScope.launch { preferences.setWebShieldAllowed(domain, false) }
     fun removeBlocked(domain: String) = viewModelScope.launch { preferences.setWebShieldBlocked(domain, false) }
 
