@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -41,9 +42,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cybershield.app.shield.BlockedQuery
+import com.cybershield.app.shield.LookupEvent
+import com.cybershield.app.shield.LookupOutcome
 import com.cybershield.app.shield.PendingTracker
 import com.cybershield.app.shield.ShieldMode
 import com.cybershield.app.ui.components.CsCard
@@ -84,6 +88,7 @@ fun WebShieldScreen(
     val paused = state.wanted && status.mode == ShieldMode.FIREWALL
     var newDomain by rememberSaveable { mutableStateOf("") }
     var domainError by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAllLookups by rememberSaveable { mutableStateOf(false) }
 
     CsScreen(title = "Web shield", onBack = onBack) {
         item {
@@ -190,17 +195,46 @@ fun WebShieldScreen(
         }
 
         if (active) {
-            item { SectionHeader("Recently blocked") }
-            if (status.recentBlocked.isEmpty()) {
+            item { SectionHeader("Live lookups") }
+            if (status.recentLookups.isEmpty()) {
+                item { Hint("Lookups appear here as apps connect to websites.") }
+            } else {
+                val shown = if (showAllLookups) status.recentLookups else status.recentLookups.take(LIVE_PREVIEW)
+                items(shown) { LookupRow(it) }
+                if (status.recentLookups.size > LIVE_PREVIEW) {
+                    item {
+                        TextButton(onClick = { showAllLookups = !showAllLookups }) {
+                            Text(if (showAllLookups) "Show fewer" else "Show the last ${status.recentLookups.size} lookups")
+                        }
+                    }
+                }
+            }
+
+            if (status.blockedByApp.isNotEmpty()) {
+                item { SectionHeader("Blocked by app") }
                 item {
-                    Text(
-                        "Nothing blocked yet. Blocked sites appear here while the shield is on, and are forgotten when it stops.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    CsCard(contentPadding = Spacing.md) {
+                        status.blockedByApp.entries.sortedByDescending { it.value }.forEach { (app, count) ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(app, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("$count blocked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("Blocked sites") }
+            if (status.recentBlocked.isEmpty()) {
+                item { Hint("Nothing blocked yet. Blocked sites appear here while the shield is on, and are forgotten when it stops.") }
+            } else {
+                item {
+                    Hint(
+                        "${status.blocked} blocked lookups from ${status.recentBlocked.size} ${if (status.recentBlocked.size == 1) "site" else "sites"}. " +
+                            "Apps often ask for the same site many times, so each site is listed once with how often it was blocked.",
                     )
                 }
-            } else {
-                items(status.recentBlocked.take(30), key = { "recent-" + it.domain }) { blocked ->
+                items(status.recentBlocked, key = { "recent-" + it.domain }) { blocked ->
                     val allowedNow = blocked.matchedRule in state.allowed
                     BlockedRow(
                         blocked,
@@ -313,6 +347,9 @@ private fun BlockedRow(blocked: BlockedQuery, allowedNow: Boolean, onToggle: () 
                 )
                 AppLine(listOfNotNull(blocked.app))
             }
+            if (blocked.count > 1) {
+                Text("×${blocked.count}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TextButton(onClick = onToggle) { Text(if (allowedNow) "Block again" else "Allow") }
         }
     }
@@ -332,6 +369,35 @@ private fun PendingRow(pending: PendingTracker, onBlock: () -> Unit, onAllow: ()
             TextButton(onClick = onAllow) { Text("Allow") }
             TextButton(onClick = onBlock) { Text("Block") }
         }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** One line of the live feed: the site, the app that asked, and what the shield did. */
+@Composable
+private fun LookupRow(event: LookupEvent) {
+    val (label, color) = when (event.outcome) {
+        LookupOutcome.BLOCKED -> "Blocked" to CsTheme.colors.riskHigh
+        LookupOutcome.ASKED -> "Let through, asking" to CsTheme.colors.riskMedium
+        LookupOutcome.ALLOWED -> "Allowed" to CsTheme.colors.riskLow
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(event.domain, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.app ?: "App unknown",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }
 
@@ -360,3 +426,5 @@ private fun DomainRow(domain: String, subtitle: String, actionLabel: String, onA
         }
     }
 }
+
+private const val LIVE_PREVIEW = 15

@@ -15,7 +15,15 @@ data class BlockedQuery(
     val matchedRule: String,
     val at: Long,
     val app: String? = null,
+    /** How many times this site was blocked since the shield started. */
+    val count: Int = 1,
 )
+
+/** What happened to one lookup. */
+enum class LookupOutcome { ALLOWED, BLOCKED, ASKED }
+
+/** One DNS lookup, for the live feed: which site, which app, and what the shield did. */
+data class LookupEvent(val domain: String, val app: String?, val outcome: LookupOutcome, val at: Long)
 
 /**
  * A tracker or ad domain that was let through while CyberShield waits for the user to block or allow it.
@@ -42,8 +50,12 @@ data class WebShieldStatus(
     val startedAt: Long = 0L,
     val queries: Long = 0L,
     val blocked: Long = 0L,
-    /** Most recent blocked names first. Kept in memory only and cleared when the shield stops. */
+    /** Every blocked site since the shield started, most recent first, with how often. Memory only. */
     val recentBlocked: List<BlockedQuery> = emptyList(),
+    /** The latest lookups of any kind, newest first, for the live feed. Memory only. */
+    val recentLookups: List<LookupEvent> = emptyList(),
+    /** Blocked lookups per app ("Unknown app" when Android couldn't tell). */
+    val blockedByApp: Map<String, Int> = emptyMap(),
     /** Trackers waiting for the user's choice, newest first. Memory only, like [recentBlocked]. */
     val pendingTrackers: List<PendingTracker> = emptyList(),
     /** True when Android's Private DNS is set to a specific provider, which bypasses the shield. */
@@ -65,15 +77,30 @@ class WebShieldMonitor @Inject constructor() {
         WebShieldStatus(running = true, mode = mode, firewallApps = firewallApps, startedAt = now, privateDnsBypass = it.privateDnsBypass)
     }
     fun stopped(error: String? = null) = _status.update {
-        it.copy(running = false, mode = ShieldMode.OFF, firewallApps = 0, recentBlocked = emptyList(), pendingTrackers = emptyList(), error = error)
+        it.copy(
+            running = false, mode = ShieldMode.OFF, firewallApps = 0, recentBlocked = emptyList(), recentLookups = emptyList(),
+            blockedByApp = emptyMap(), pendingTrackers = emptyList(), error = error,
+        )
     }
     fun dropped(count: Long) = _status.update { it.copy(firewallDropped = it.firewallDropped + count) }
-    fun queried() = _status.update { it.copy(queries = it.queries + 1) }
+    /** A lookup that was let through. */
+    fun allowed(domain: String, app: String?, now: Long) = _status.update {
+        it.copy(queries = it.queries + 1, recentLookups = it.recentLookups.withEvent(LookupEvent(domain, app, LookupOutcome.ALLOWED, now)))
+    }
     fun privateDnsBypass(active: Boolean) = _status.update { it.copy(privateDnsBypass = active) }
 
     fun blocked(query: BlockedQuery) = _status.update { s ->
-        val recent = (listOf(query) + s.recentBlocked.filterNot { it.domain == query.domain }).take(MAX_RECENT)
-        s.copy(queries = s.queries + 1, blocked = s.blocked + 1, recentBlocked = recent)
+        val previous = s.recentBlocked.firstOrNull { it.domain == query.domain }
+        val entry = query.copy(count = (previous?.count ?: 0) + 1, app = query.app ?: previous?.app)
+        val recent = (listOf(entry) + s.recentBlocked.filterNot { it.domain == query.domain }).take(MAX_BLOCKED_SITES)
+        val appName = query.app ?: UNKNOWN_APP
+        s.copy(
+            queries = s.queries + 1,
+            blocked = s.blocked + 1,
+            recentBlocked = recent,
+            recentLookups = s.recentLookups.withEvent(LookupEvent(query.domain, query.app, LookupOutcome.BLOCKED, query.at)),
+            blockedByApp = s.blockedByApp + (appName to (s.blockedByApp[appName] ?: 0) + 1),
+        )
     }
 
     /**
@@ -95,7 +122,11 @@ class WebShieldMonitor @Inject constructor() {
             }
             result = entry to (existing == null)
             val others = s.pendingTrackers.filterNot { it.matchedRule == matchedRule }
-            s.copy(queries = s.queries + 1, pendingTrackers = (listOf(entry) + others).take(MAX_PENDING))
+            s.copy(
+                queries = s.queries + 1,
+                pendingTrackers = (listOf(entry) + others).take(MAX_PENDING),
+                recentLookups = s.recentLookups.withEvent(LookupEvent(domain, app, LookupOutcome.ASKED, now)),
+            )
         }
         return result!!
     }
@@ -105,8 +136,12 @@ class WebShieldMonitor @Inject constructor() {
         s.copy(pendingTrackers = s.pendingTrackers.filterNot { it.matchedRule == matchedRule })
     }
 
-    private companion object {
-        const val MAX_RECENT = 100
-        const val MAX_PENDING = 100
+    private fun List<LookupEvent>.withEvent(event: LookupEvent) = (listOf(event) + this).take(MAX_LOOKUPS)
+
+    companion object {
+        const val UNKNOWN_APP = "Unknown app"
+        private const val MAX_BLOCKED_SITES = 500
+        private const val MAX_PENDING = 100
+        private const val MAX_LOOKUPS = 100
     }
 }

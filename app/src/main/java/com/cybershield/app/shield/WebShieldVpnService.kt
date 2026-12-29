@@ -290,8 +290,9 @@ class WebShieldVpnService : VpnService() {
                 if (isNew) prompts.ask(pending)
             }
             DnsVerdict.Allow -> {
-                monitor.queried()
+                val app = apps.appFor(datagram)
                 forward()
+                monitor.allowed(question.name, app, System.currentTimeMillis())
             }
         }
     }
