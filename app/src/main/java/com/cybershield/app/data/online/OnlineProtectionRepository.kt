@@ -9,6 +9,9 @@ import com.cybershield.domain.model.UrlScanResult
 import com.cybershield.domain.online.AiVerdict
 import com.cybershield.domain.online.AppReputation
 import com.cybershield.domain.online.CheckStatus
+import com.cybershield.domain.online.DnsSecurityAnswer
+import com.cybershield.domain.online.FreeThreatEvaluator
+import com.cybershield.domain.online.FreeThreatVerdict
 import com.cybershield.domain.online.MessageRedactor
 import com.cybershield.domain.online.NumberReportCategory
 import com.cybershield.domain.online.NumberReputation
@@ -18,6 +21,7 @@ import com.cybershield.domain.online.OnlineResult
 import com.cybershield.domain.online.OnlineUrlEvaluator
 import com.cybershield.domain.online.PhoneNumbers
 import com.cybershield.domain.online.SafeBrowsingHashes
+import com.cybershield.domain.online.SecurityResolver
 import com.cybershield.domain.online.ThreatFeedVerdict
 import com.cybershield.domain.online.WifiSafetyEvaluator
 import com.cybershield.domain.online.WifiSafetyReport
@@ -43,6 +47,7 @@ class OnlineProtectionRepository @Inject constructor(
     private val settings: OnlineSettingsRepository,
     private val backend: BackendClient,
     private val direct: DirectLookups,
+    private val freeLookups: FreeThreatLookups,
     private val wifiProbe: WifiProbe,
     private val urlAnalyzer: UrlAnalyzer,
     private val evaluator: OnlineUrlEvaluator,
@@ -53,7 +58,7 @@ class OnlineProtectionRepository @Inject constructor(
 
     suspend fun anyUrlCheckActive(): Boolean {
         val s = settings.current().settings
-        return listOf(OnlineFeature.THREAT_FEEDS, OnlineFeature.LINK_EXPANSION, OnlineFeature.DOMAIN_AGE).any(s::isActive)
+        return listOf(OnlineFeature.THREAT_FEEDS, OnlineFeature.FREE_THREAT_LISTS, OnlineFeature.LINK_EXPANSION, OnlineFeature.DOMAIN_AGE).any(s::isActive)
     }
 
     /** Runs every enabled online link check for one scanned link. */
@@ -77,6 +82,7 @@ class OnlineProtectionRepository @Inject constructor(
         val targets = if (finalDiffers) listOf(result, final) else listOf(result)
 
         val feeds = if (s.isActive(OnlineFeature.THREAT_FEEDS)) async { threatFeeds(targets) } else null
+        val freeLists = if (s.isActive(OnlineFeature.FREE_THREAT_LISTS)) async { freeThreatLists(targets) } else null
         val age = if (s.isActive(OnlineFeature.DOMAIN_AGE)) {
             async {
                 val host = final.url?.host ?: url.host
@@ -91,6 +97,7 @@ class OnlineProtectionRepository @Inject constructor(
             null
         }
         feeds?.await()?.let { outcomes += it }
+        freeLists?.await()?.let { outcomes += it }
         age?.await()?.let { outcomes += it }
         outcomes
     }
@@ -128,6 +135,25 @@ class OnlineProtectionRepository @Inject constructor(
         }
         if (!sbChecked && !uhChecked && failure != null) return unavailable(OnlineFeature.THREAT_FEEDS, failure)
         return evaluator.threatFeeds(ThreatFeedVerdict(threats.distinct(), sbChecked, uhListed, uhChecked, tags.distinct()))
+    }
+
+    /** Public phishing lists and security DNS, for the link and (if different) where it really goes. */
+    private suspend fun freeThreatLists(targets: List<UrlScanResult>): OnlineCheckOutcome = coroutineScope {
+        val verdicts = targets.mapNotNull { it.url }.map { url -> async { freeLookups.check(url) } }.map { it.await() }
+        if (verdicts.isEmpty()) return@coroutineScope unavailable(OnlineFeature.FREE_THREAT_LISTS, "There is no website to check.")
+        val merged = FreeThreatVerdict(
+            domain = verdicts.last().domain,
+            feedMatches = if (verdicts.all { it.feedMatches == null }) null else verdicts.flatMap { it.feedMatches.orEmpty() },
+            dns = SecurityResolver.entries.associateWith { resolver ->
+                val answers = verdicts.mapNotNull { it.dns[resolver] }
+                when {
+                    DnsSecurityAnswer.BLOCKED in answers -> DnsSecurityAnswer.BLOCKED
+                    DnsSecurityAnswer.ALLOWED in answers -> DnsSecurityAnswer.ALLOWED
+                    else -> DnsSecurityAnswer.UNAVAILABLE
+                }
+            },
+        )
+        FreeThreatEvaluator.evaluate(merged)
     }
 
     private fun unavailable(feature: OnlineFeature, message: String) =
