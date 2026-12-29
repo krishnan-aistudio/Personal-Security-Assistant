@@ -54,7 +54,6 @@ import com.cybershield.app.ui.navigation.ScanHubRoute
 import com.cybershield.app.ui.navigation.ScanResultRoute
 import com.cybershield.app.ui.navigation.SecurityTipsRoute
 import com.cybershield.app.ui.navigation.SettingsRoute
-import com.cybershield.app.ui.navigation.SmsInboxRoute
 import com.cybershield.app.ui.navigation.SmsScanRoute
 import com.cybershield.app.ui.navigation.TopLevelDestination
 import com.cybershield.app.ui.navigation.UrlScanRoute
@@ -84,7 +83,6 @@ import com.cybershield.app.ui.result.ScanResultScreen
 import com.cybershield.app.ui.scan.ScanHubScreen
 import com.cybershield.app.ui.settings.DetectionRulesScreen
 import com.cybershield.app.ui.settings.SettingsScreen
-import com.cybershield.app.ui.inbox.SmsInboxScreen
 import com.cybershield.app.ui.sms.SmsScanScreen
 import com.cybershield.app.ui.url.UrlScanScreen
 
@@ -176,7 +174,6 @@ private fun CyberShieldNavHost(
             ScanHubScreen(
                 onScanLink = { navController.navigate(UrlScanRoute) },
                 onCheckSms = { navController.navigate(SmsScanRoute) },
-                onOpenSmsInbox = { navController.navigate(SmsInboxRoute) },
                 onScanQr = { navController.navigate(QrScanRoute) },
                 onOpenHistory = { navController.navigate(HistoryRoute) },
                 onOpenApkShield = { navController.navigate(ApkShieldRoute) },
@@ -207,9 +204,6 @@ private fun CyberShieldNavHost(
                 onResult = { navController.navigate(ScanResultRoute(resultKey = it)) },
                 onOpenPremium = { navController.navigate(PremiumRoute) },
             )
-        }
-        composable<SmsInboxRoute> {
-            SmsInboxScreen(onBack = back, onOpenResult = { navController.navigate(ScanResultRoute(resultKey = it)) })
         }
         composable<QrScanRoute> {
             QrScanScreen(
